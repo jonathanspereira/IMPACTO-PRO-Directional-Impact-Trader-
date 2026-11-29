@@ -1,0 +1,64 @@
+{
+  "name": "TradeSetup",
+  "type": "object",
+  "title": "Operação do Diário",
+  "description": "Registro de operações executadas no Diário de Trades.",
+  "properties": {
+    "currency_pair": {
+      "type": "string",
+      "description": "Ativo ou par operado (ex.: EUR/USD, WDO, PETR4)"
+    },
+    "direction": {
+      "type": "string",
+      "enum": ["buy", "sell"],
+      "description": "Direção da operação"
+    },
+    "entry_price": {
+      "type": "number",
+      "description": "Preço de entrada"
+    },
+    "stop_loss": {
+      "type": "number",
+      "description": "Preço de Stop Loss"
+    },
+    "take_profit": {
+      "type": "number",
+      "description": "Preço de Take Profit"
+    },
+    "lot_size": {
+      "type": "number",
+      "description": "Tamanho do lote ou quantidade de contratos/ações"
+    },
+    "account_balance": {
+      "type": "number",
+      "description": "Saldo da conta no momento da operação"
+    },
+    "risk_percent": {
+      "type": "number",
+      "description": "Percentual de risco sobre o saldo (%)"
+    },
+    "risk_amount": {
+      "type": "number",
+      "description": "Valor financeiro em risco"
+    },
+    "related_event": {
+      "type": "string",
+      "description": "Evento econômico relacionado à operação"
+    },
+    "result": {
+      "type": "string",
+      "enum": ["win", "loss", "breakeven", "pending"],
+      "default": "pending",
+      "description": "Resultado da operação"
+    },
+    "pnl": {
+      "type": "number",
+      "description": "Lucro ou prejuízo líquido (P&L)"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Anotações da operação"
+    }
+  },
+  "required": ["currency_pair", "direction"]
+}

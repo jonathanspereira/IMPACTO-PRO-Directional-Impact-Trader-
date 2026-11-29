@@ -1,0 +1,64 @@
+# ============================================================
+# Impacto Pro — docker-compose.yml
+#
+# Serviços:
+#   impacto-pro   → imagem de produção (Nginx + build Vite)
+#   impacto-dev   → servidor de desenvolvimento (Vite HMR)
+#
+# Uso rápido:
+#   Produção:    docker compose up --build impacto-pro
+#   Dev:         docker compose up impacto-dev
+# ============================================================
+
+services:
+
+  # ── PRODUÇÃO ────────────────────────────────────────────────
+  impacto-pro:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+      args:
+        VITE_BASE44_APP_ID:    ${VITE_BASE44_APP_ID:-}
+        VITE_BASE44_SERVER_URL: ${VITE_BASE44_SERVER_URL:-}
+    image: impacto-pro:latest
+    container_name: impacto-pro
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.impactopro.env=production"
+      - "com.impactopro.version=1.0.0"
+    profiles:
+      - prod
+      - all
+
+  # ── DESENVOLVIMENTO (Vite HMR) ───────────────────────────────
+  impacto-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: impacto-pro:dev
+    container_name: impacto-dev
+    restart: unless-stopped
+    ports:
+      - "${DEV_PORT:-5173}:5173"
+    volumes:
+      # Bind-mount do código para hot-reload (node_modules isolados no container)
+      - .:/app
+      - /app/node_modules
+    env_file:
+      - .env
+    environment:
+      - CHOKIDAR_USEPOLLING=true  # necessário em alguns sistemas (WSL2 / macOS)
+    labels:
+      - "com.impactopro.env=development"
+    profiles:
+      - dev
+      - all

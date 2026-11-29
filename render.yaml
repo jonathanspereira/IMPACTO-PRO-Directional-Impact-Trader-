@@ -1,0 +1,89 @@
+# ============================================================
+# Impacto Pro · Render Blueprint (render.yaml)
+# ------------------------------------------------------------
+# Deploy no Render como STATIC SITE (recomendado — SPA React/Vite).
+#
+#   1. Push do repositório (inclua este render.yaml na raiz).
+#   2. Render Dashboard → New → Blueprint → selecione o repo.
+#   3. (Opcional) preencha VITE_BASE44_APP_ID / VITE_BASE44_SERVER_URL
+#      quando solicitado (sync: false). Sem isso, roda em modo local.
+#
+# Build command: bash scripts/render-build.sh   (ver scripts/render-build.sh)
+# Node: definido por NODE_VERSION=22 e pelo arquivo .node-version.
+#
+# Variantes Docker (web service na porta $PORT):
+#   use Dockerfile.render (ver comentário no fim deste arquivo).
+#
+# Schema oficial: https://render.com/docs/blueprint-spec
+# ============================================================
+
+services:
+  # ── Site estático (CDN global, sem servidor) ──────────────
+  - type: web
+    name: impacto-pro
+    runtime: static
+    branch: main                      # ajuste se sua branch principal tiver outro nome
+    buildCommand: bash scripts/render-build.sh
+    staticPublishPath: ./dist
+    autoDeployTrigger: commit
+
+    # Variáveis de ambiente.
+    # NODE_VERSION → runtime do build no Render (Node >= 22 exigido).
+    # VITE_* são injetadas em tempo de BUILD no bundle estático (Vite).
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Base44 (opcional — sem VITE_BASE44_APP_ID o app roda em modo local).
+      - key: VITE_BASE44_APP_ID
+        sync: false                   # Render pede o valor no dashboard; não versionar.
+      - key: VITE_BASE44_SERVER_URL
+        sync: false
+
+    # SPA fallback (React Router / BrowserRouter): rotas servem index.html.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+    # Cabeçalhos de segurança + cache (espelha nginx.conf da versão Docker).
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+
+# ────────────────────────────────────────────────────────────
+# VARIANTE DOCKER (Render Web Service, runtime: docker)
+# ------------------------------------------------------------
+# Em vez do bloco acima, use:
+#
+# services:
+#   - type: web
+#     name: impacto-pro-docker
+#     runtime: docker
+#     branch: main
+#     dockerfilePath: ./Dockerfile.render
+#     dockerContext: .
+#     healthCheckPath: /health
+#     envVars:
+#       - key: NODE_VERSION
+#         value: "22"
+#       - key: VITE_BASE44_APP_ID
+#         sync: false
+#       - key: VITE_BASE44_SERVER_URL
+#         sync: false
+#
+# Dockerfile.render serve o build estático com Nginx na porta $PORT
+# (Render injeta PORT; default 10000) — satisfaz o port binding do Render.
+# ────────────────────────────────────────────────────────────

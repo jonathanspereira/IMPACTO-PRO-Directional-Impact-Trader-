@@ -1,0 +1,48 @@
+{
+  "name": "EconomicEvent",
+  "type": "object",
+  "title": "Evento Econômico",
+  "description": "Eventos do calendário econômico para análise do Método de Impacto Direcional.",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Nome do evento econômico (ex.: Non-Farm Payroll, IPCA, Taxa Selic)"
+    },
+    "country": {
+      "type": "string",
+      "description": "País ou moeda do evento (ex.: USD, EUR, BRL)"
+    },
+    "event_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Data e hora do evento (ISO 8601)"
+    },
+    "impact": {
+      "type": "string",
+      "enum": ["low", "medium", "high"],
+      "default": "high",
+      "description": "Nível de impacto do evento"
+    },
+    "previous": {
+      "type": "string",
+      "description": "Valor anterior divulgado"
+    },
+    "forecast": {
+      "type": "string",
+      "description": "Valor projetado / consenso de mercado"
+    },
+    "actual": {
+      "type": "string",
+      "description": "Valor real divulgado"
+    },
+    "currency_pair": {
+      "type": "string",
+      "description": "Par de moedas ou ativo principal afetado"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Observações e anotações do trader"
+    }
+  },
+  "required": ["title", "country", "event_date"]
+}

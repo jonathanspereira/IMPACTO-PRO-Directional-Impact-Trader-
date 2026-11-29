@@ -1,0 +1,58 @@
+# ============================================================
+# .dockerignore — Impacto Pro
+# Exclui arquivos desnecessários da imagem Docker para:
+#  - build mais rápido (menos contexto enviado ao daemon)
+#  - imagem menor e mais segura
+# ============================================================
+
+# Dependências (reinstaladas dentro do container via npm ci)
+node_modules/
+
+# Saída de build local (gerada dentro do container)
+dist/
+
+# Controle de versão
+.git/
+.gitignore
+.gitattributes
+
+# Variáveis de ambiente locais (nunca incluir no contexto de build)
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Cache do Vite e ferramentas
+.vite/
+.cache/
+
+# IDEs e editores
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# SO
+.DS_Store
+Thumbs.db
+
+# Testes — incluídos no contexto para rodar no stage de build;
+# NÃO são copiados para a imagem de produção (só dist/ é copiado).
+# (linhas removidas deliberadamente: tests/, *.test.js, *.spec.js)
+
+# Documentação extra
+*.md
+!README.md
+
+# Docker files (evita recursão)
+Dockerfile*
+docker-compose*.yml
+# nginx.conf NÃO é excluído: o Dockerfile faz COPY nginx.conf → Nginx.

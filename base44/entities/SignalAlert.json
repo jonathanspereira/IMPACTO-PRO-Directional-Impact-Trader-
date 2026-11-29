@@ -1,0 +1,46 @@
+{
+  "name": "SignalAlert",
+  "type": "object",
+  "title": "Alerta de Sinal",
+  "description": "Sinais detectados pelo motor Bandas de Bollinger + MA14.",
+  "properties": {
+    "pair": {
+      "type": "string",
+      "description": "Ativo monitorado (ex.: EURUSD, USDBRL, WIN)"
+    },
+    "direction": {
+      "type": "string",
+      "enum": ["buy", "sell"],
+      "description": "Direção do sinal"
+    },
+    "entry_price": {
+      "type": "number",
+      "description": "Preço de entrada (fechamento da vela de rompimento)"
+    },
+    "signal_time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Data e hora em que o sinal foi gerado"
+    },
+    "confidence": {
+      "type": "number",
+      "description": "Nível de confiança do sinal (%)"
+    },
+    "timeframe": {
+      "type": "string",
+      "description": "Timeframe do gráfico (ex.: 5min, 15min)"
+    },
+    "notified_telegram": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica se o sinal já foi confirmado no Telegram"
+    },
+    "result": {
+      "type": "string",
+      "enum": ["pending", "win", "loss"],
+      "default": "pending",
+      "description": "Resultado do backtest automático (TP 15 pips / SL 10 pips)"
+    }
+  },
+  "required": ["pair", "direction"]
+}

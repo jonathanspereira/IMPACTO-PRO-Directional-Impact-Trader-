@@ -13,7 +13,7 @@ Aplicação web de trading que implementa o **Método de Impacto Direcional** �
 | Frontend | React 18 + Vite + JSX |
 | Estilo | Tailwind CSS 3 |
 | Ícones | lucide-react |
-| Backend/DB | Base44 (SDK + entidades + agente IA) |
+| Backend/DB | Base44 (SDK + entidades + Telegram) |
 | Estado | @tanstack/react-query |
 | Datas | date-fns (pt-BR) |
 | Container | Docker (multi-stage) + Nginx |
@@ -134,12 +134,13 @@ docker compose down --rmi all --volumes
 
 | Variável | Descrição | Padrão |
 |----------|-----------|--------|
-| `VITE_BASE44_APP_ID` | ID do app Base44 (habilita IA e banco de dados na nuvem) | *(vazio — modo local)* |
+| `VITE_BASE44_APP_ID` | ID do app Base44 (persistência na nuvem + Telegram; **não** é mais IA) | *(vazio — modo local)* |
 | `VITE_BASE44_SERVER_URL` | URL customizada do servidor Base44 | *(padrão da plataforma)* |
 | `PORT` | Porta exposta pelo container de produção | `3000` |
 | `DEV_PORT` | Porta do servidor Vite (desenvolvimento) | `5173` |
 
 > Sem `VITE_BASE44_APP_ID` o app roda em **modo local** com dados persistidos no `localStorage` do navegador.
+> A **IA agora é Groq (gratuita)**, não Base44 — ver seção [Substituir Base44 AI por Groq](#-substituir-base44-ai-por-groq-gratuito).
 
 ---
 
@@ -202,3 +203,52 @@ Já existe `render.yaml` na raiz. No Render: **New → Blueprint**, selecione o 
 [`Dockerfile.render`](./Dockerfile.render): build Node 22 + Nginx servindo na **porta `$PORT`** (Render injeta `PORT`, default `10000`), health `GET /health`. Use **runtime Docker**, `dockerfilePath ./Dockerfile.render`, `healthCheckPath /health`. (O `Dockerfile` original listena em **80** — ideal local/Docker Compose; no Render Docker use `Dockerfile.render`.)
 
 > Segurança do Render: proteja o app com auth/Base44 conforme necessário; nada de segredos no código.
+
+---
+
+## 🤖 Substituir Base44 AI por Groq (gratuito)
+
+O **agente de IA do Base44** foi substituído pela **Groq** (provedor **gratuito**, compatível com OpenAI). **Não consome créditos Base44.**
+
+### O que mudou
+- `base44.integrations.Core.InvokeLLM(...)` → **Groq** (`src/api/groqClient.js` → `invokeLLM`). Mesma assinatura usada no app (`prompt`, `response_json_schema`, `model`, `temperature`, `max_tokens`, `add_context_from_internet`, `file_urls`, `system`). Funciona **com ou sem** `VITE_BASE44_APP_ID`.
+- Agente **`signal_bot`** → **Groq** (`src/api/signalBot.js` → `signalBotReply`), reaproveitando as instruções de `base44/agents/signal_bot.jsonc`; `/sinais`, `/ajuda`, sinais recentes (`SignalAlert`).
+- `formatAIErrorMessage` cobre erros Groq (chave, 429 rate limit, modelo, JSON).
+- `model: 'gemini_3_8_flash'` etc. do Base44 são **ignorados** → modelo Groq.
+- **Base44 continua** para **persistência** (`entities`), **conversas** (`agents` storage) e **conexão Telegram**.
+  Toda inferência que **este app inicia** usa Groq (`InvokeLLM` + `signalBotReply`).
+  **Ressalva honesta (Base44 cloud):** com `VITE_BASE44_APP_ID`, `base44.agents.addMessage` ainda chama o Base44, que
+  **pode executar o agente `signal_bot` do Base44** (LLM próprio) + Telegram. Para **garantir inferência 100% Groq**,
+  **remova/desative o agente `signal_bot` no Base44** e use `signalBotReply`, ou rode **modo local** (sem `VITE_BASE44_APP_ID`).
+  No **modo local**, `signal_bot` já é **Groq** (`agents.addMessage` gera resposta via Groq).
+
+### Ativar a Groq (chave grátis)
+1. Crie chave em **https://console.groq.com/keys** (free tier).
+2. Escolha **uma** opção (variáveis `VITE_*` são **embutidas no build estático**; rebuild após mudar):
+
+**🔒 Produção — proxy server-side (recomendado).** Não exponha a chave no browser.
+```bash
+# serviço separado: groq-proxy/ (Node, sem deps)
+cd groq-proxy && GROQ_API_KEY=gsk_xxx PORT=10000 npm start
+# app:
+VITE_GROQ_PROXY_URL=https://seu-proxy.onrender.com   # SEM VITE_GROQ_API_KEY no browser
+VITE_GROQ_MODEL=llama-3.3-70b-versatile
+```
+Render: veja `groq-proxy/README.md` e o bloco comentado `GROQ PROXY` em `render.yaml`; `CORS_ORIGIN` = domínio da app.
+
+**⚠️ Desenvolvimento — chave direta (NÃO usar em produção).**
+```bash
+VITE_GROQ_API_KEY=gsk_xxx
+VITE_GROQ_MODEL=llama-3.3-70b-versatile
+```
+Em SPA estática, `VITE_GROQ_API_KEY` vai no JS público — qualquer um pode usar sua chave (rate-limit). **Prefira o proxy.**
+
+### Modelos Groq (free)
+`llama-3.3-70b-versatile` (padrão), `llama-3.1-8b-instant`, `gemma2-9b-it`, `mixtral-8x7b-32768`. Ver https://console.groq.com/docs/models. Free tier tem **rate limits** (HTTP 429).
+
+### Limitações honestas vs Base44
+- **Sem web search embutido.** `add_context_from_internet: true` é **no-op**; o modelo é instruído a **não inventar** notícias/cotações. Recursos que pediam "manchetes recentes" (ex.: `LiveMarketNews`) **não** têm fonte real-time sem provedor de notícias/web-search adicional.
+- **`file_urls`** não suportado (sem visão Groq aqui).
+- **Dados de mercado reais** (velas ao vivo em `BollingerStrategy`, que antes usavam Base44 + internet) **não** são fornecidos pela Groq; o app tem **motor BB+MA14 determinístico local** (`src/utils`, `npm test`) como fonte de verdade para sinais. A IA é análise/formatação, **não recomendação financeira**.
+- **Entrega no Telegram** continua via **Base44** (conector Telegram do `signal_bot`); trocar a IA **não** remove a necessidade de Base44 para envio no Telegram. Sem Base44, `dispatchSignalNotification` não tem conversas para entregar. Para Telegram 100% independente, seria preciso bot próprio (`sendMessage` da Bot API) — fora deste escopo.
+- Sem `VITE_GROQ_PROXY_URL`/`VITE_GROQ_API_KEY`, recursos de IA ficam indisponíveis; **app segue funcionando** com o motor local.

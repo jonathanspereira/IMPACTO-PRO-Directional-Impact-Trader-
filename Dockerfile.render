@@ -31,6 +31,14 @@ ARG VITE_BASE44_APP_ID=""
 ARG VITE_BASE44_SERVER_URL=""
 ENV VITE_BASE44_APP_ID=$VITE_BASE44_APP_ID
 ENV VITE_BASE44_SERVER_URL=$VITE_BASE44_SERVER_URL
+# IA gratuita Groq (VITE_* embutidas no build estático).
+# PRODUÇÃO: use VITE_GROQ_PROXY_URL (proxy server-side); NÃO embuta a chave.
+ARG VITE_GROQ_PROXY_URL=""
+ARG VITE_GROQ_MODEL="llama-3.3-70b-versatile"
+ARG VITE_GROQ_API_KEY=""
+ENV VITE_GROQ_PROXY_URL=$VITE_GROQ_PROXY_URL
+ENV VITE_GROQ_MODEL=$VITE_GROQ_MODEL
+ENV VITE_GROQ_API_KEY=$VITE_GROQ_API_KEY
 
 # Testes + build reprodutível. `.dockerignore` NÃO exclui `tests/`
 # (testes rodam no stage de build e não são copiados para a imagem final).

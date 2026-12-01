@@ -1,0 +1,13 @@
+{
+  "name": "impacto-pro-groq-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Proxy server-side para a API gratuita da Groq — mantém GROQ_API_KEY fora do frontend.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

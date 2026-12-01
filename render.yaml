@@ -33,11 +33,24 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # Base44 (opcional — sem VITE_BASE44_APP_ID o app roda em modo local).
+      # Base44 (opcional, SÓ persistência/Telegram; NÃO é mais IA).
+      # Sem VITE_BASE44_APP_ID o app roda em modo local.
       - key: VITE_BASE44_APP_ID
         sync: false                   # Render pede o valor no dashboard; não versionar.
       - key: VITE_BASE44_SERVER_URL
         sync: false
+      # ── IA GRATUITA: GROQ (substitui Base44 InvokeLLM + signal_bot) ──
+      # Chave grátis em https://console.groq.com/keys.
+      # ⚠️ App é estática: VITE_* vai no bundle público.
+      # RECOMENDADO em produção: proxy server-side (serviço abaixo) +
+      # VITE_GROQ_PROXY_URL, e NÃO defina VITE_GROQ_API_KEY aqui.
+      - key: VITE_GROQ_PROXY_URL
+        sync: false                   # URL do groq-proxy (Render service)
+      - key: VITE_GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      # DEV-only (inseguro em produção; prefira VITE_GROQ_PROXY_URL):
+      # - key: VITE_GROQ_API_KEY
+      #   sync: false
 
     # SPA fallback (React Router / BrowserRouter): rotas servem index.html.
     routes:
@@ -83,7 +96,35 @@ services:
 #         sync: false
 #       - key: VITE_BASE44_SERVER_URL
 #         sync: false
+#       - key: VITE_GROQ_PROXY_URL
+#         sync: false
+#       - key: VITE_GROQ_MODEL
+#         value: llama-3.3-70b-versatile
 #
 # Dockerfile.render serve o build estático com Nginx na porta $PORT
 # (Render injeta PORT; default 10000) — satisfaz o port binding do Render.
+# ────────────────────────────────────────────────────────────
+
+# ────────────────────────────────────────────────────────────
+# GROQ PROXY (serviço server-side; mantém GROQ_API_KEY fora do browser)
+# ------------------------------------------------------------
+# services:
+#   - type: web
+#     name: impacto-pro-groq-proxy
+#     runtime: node
+#     branch: main
+#     rootDir: groq-proxy
+#     buildCommand: npm install
+#     startCommand: npm start
+#     healthCheckPath: /health
+#     envVars:
+#       - key: GROQ_API_KEY
+#         sync: false                 # chave grátis: https://console.groq.com/keys
+#       - key: GROQ_MODEL
+#         value: llama-3.3-70b-versatile
+#       - key: CORS_ORIGIN
+#         value: https://impacto-pro.onrender.com   # domínio da app
+#
+# Depois, na app acima, defina VITE_GROQ_PROXY_URL=https://impacto-pro-groq-proxy.onrender.com
+# e REBUILD a app (variáveis VITE_* são embutidas no build estático).
 # ────────────────────────────────────────────────────────────

@@ -20,10 +20,20 @@
 # Variáveis:
 #   RENDER_SKIP_TESTS=1   pula a etapa de testes (não recomendado)
 #
-# Variáveis VITE_* (ex.: VITE_BASE44_APP_ID, VITE_BASE44_SERVER_URL)
-# são lidas pelo Vite em tempo de build e EMBUTIDAS no bundle estático.
-# Defina-as no Render ANTES do build. Sem VITE_BASE44_APP_ID o app
-# roda em "modo local" (localStorage), sem backend Base44.
+# Variáveis VITE_* são lidas pelo Vite em tempo de build e EMBUTIDAS no
+# bundle estático. Defina-as no Render ANTES do build.
+#
+# Base44 (só persistência/Telegram): VITE_BASE44_APP_ID, VITE_BASE44_SERVER_URL.
+#   Sem VITE_BASE44_APP_ID o app roda em "modo local" (localStorage).
+#
+# IA gratuita GROQ (substitui Base44 InvokeLLM + signal_bot):
+#   VITE_GROQ_MODEL        (default llama-3.3-70b-versatile)
+#   VITE_GROQ_PROXY_URL    RECOMENDADO em produção (proxy server-side groq-proxy/;
+#                          a chave real fica no servidor, não no browser)
+#   VITE_GROQ_API_KEY      DEV-only; NUNCA em produção (SPA expõe VITE_*!).
+#                          Chave grátis em https://console.groq.com/keys
+# Sem VITE_GROQ_PROXY_URL nem VITE_GROQ_API_KEY, os recursos de IA ficam
+# indisponíveis (app segue funcionando com o motor BB+MA14 local).
 # ============================================================
 
 set -euo pipefail

@@ -1,4 +1,7 @@
 import { createClient } from '@base44/sdk';
+// IA GRATUITA: agente de IA agora roda na GROQ, não no Base44.
+import { invokeLLM as groqInvokeLLM, hasGroq } from './groqClient.js';
+import { signalBotReply } from './signalBot.js';
 
 const APP_ID = import.meta.env?.VITE_BASE44_APP_ID;
 const SERVER_URL = import.meta.env?.VITE_BASE44_SERVER_URL;
@@ -192,6 +195,33 @@ function createLocalClient() {
       if (idx >= 0) {
         list[idx].messages = [...(list[idx].messages || []), msg];
         saveStore(convKey, list);
+
+        // ── signal_bot com GROQ (substitui agente Base44 no modo local) ──
+        // Apenas para mensagens do usuário; não quebra o fluxo se a IA falhar.
+        if (msg.role !== 'assistant' && list[idx].agent_name === 'signal_bot' && hasGroq()) {
+          try {
+            const history = list[idx].messages.slice(0, -1); // exclui a msg recém-adicionada
+            let recentSignals = [];
+            if (msg.content.trim().toLowerCase().startsWith('/sinais')) {
+              recentSignals = await entities.SignalAlert.list('-signal_time', 20);
+            }
+            const reply = await signalBotReply(msg.content, { history, recentSignals });
+            const assistantMsg = {
+              id: `msg_${Date.now() + 1}`,
+              role: 'assistant',
+              content: reply,
+              created_date: new Date().toISOString(),
+            };
+            const list2 = loadStore(convKey, []);
+            const idx2 = list2.findIndex((c) => c.id === conversation?.id);
+            if (idx2 >= 0) {
+              list2[idx2].messages = [...(list2[idx2].messages || []), assistantMsg];
+              saveStore(convKey, list2);
+            }
+          } catch {
+            // IA indisponível → conversa mantida sem resposta do agente.
+          }
+        }
       }
       return msg;
     },
@@ -199,10 +229,9 @@ function createLocalClient() {
 
   const integrations = {
     Core: {
-      async InvokeLLM() {
-        throw new Error(
-          'Integração de IA Base44 indisponível no modo local (configure VITE_BASE44_APP_ID para usar créditos de IA da plataforma Base44).'
-        );
+      // Substituído por Groq (gratuito); ver `withGroqAI`.
+      async InvokeLLM(options) {
+        return groqInvokeLLM(options);
       },
     },
   };
@@ -221,7 +250,9 @@ function createLocalClient() {
   return { entities, agents, integrations, auth, isLocalFallback: true };
 }
 
-export const base44 = APP_ID
+// Base44 continua para PERSISTÊNCIA (entities/auth/conversas) e,
+// em produção, conexão Telegram — mas a IA NÃO usa mais Base44.
+const rawBase44 = APP_ID
   ? createClient({
       appId: APP_ID,
       ...(SERVER_URL ? { serverUrl: SERVER_URL } : {}),
@@ -230,17 +261,61 @@ export const base44 = APP_ID
   : createLocalClient();
 
 /**
- * Converte erros da Base44 (incluindo limite de créditos mensais) em mensagem amigável em português.
+ * Substitui `integrations.Core.InvokeLLM` por GROQ (gratuito).
+ * Mantém o resto do cliente Base44 (entities/agents/auth) intacto.
+ * Não muta o SDK: usa prototype chain + reatribuição protegida.
+ */
+function withGroqAI(client) {
+  try {
+    const integrations = client.integrations || { Core: {} };
+    const Core = integrations.Core || {};
+    const newIntegrations = Object.create(integrations);
+    newIntegrations.Core = Object.create(Core);
+    // InvokeLLM agora é Groq, com ou sem Base44 configurado.
+    newIntegrations.Core.InvokeLLM = (options) => groqInvokeLLM(options);
+    client.integrations = newIntegrations;
+  } catch {
+    // Se o SDK bloquear reatribuição, seta direto no Core.
+    try { client.integrations.Core.InvokeLLM = (options) => groqInvokeLLM(options); } catch { /* ignore */ }
+  }
+  return client;
+}
+
+export const base44 = withGroqAI(rawBase44);
+
+/**
+ * Converte erros da IA (Groq gratuito; Base44 remanescente) em mensagem amigável em português.
  */
 export function formatAIErrorMessage(err) {
   const msg = String(err?.message || err || '');
   const status = err?.status || err?.response?.status;
+  const provider = err?.provider || '';
+
+  // ── Groq (IA gratuita) ──────────────────────────────────
+  const isGroq = provider === 'groq' || /groq|VITE_GROQ|console\.groq/i.test(msg);
+  if (isGroq && (status === 401 || status === 403 || /invalid api key|unauthorized|forbidden/i.test(msg))) {
+    return 'Chave da Groq inválida ou ausente. Verifique VITE_GROQ_PROXY_URL (proxy) ou VITE_GROQ_API_KEY. Chave gratuita: https://console.groq.com/keys';
+  }
+  if (isGroq && (status === 429 || /rate.?limit|too many requests|quota/i.test(msg))) {
+    return 'Limite gratuito da Groq atingido (rate limit). Aguarde alguns instantes e tente novamente.';
+  }
+  if (isGroq && (status === 404 || /model.*(not found|decommissioned)|unknown model/i.test(msg))) {
+    return 'Modelo da Groq indisponível. Ajuste VITE_GROQ_MODEL (ex.: llama-3.3-70b-versatile ou llama-3.1-8b-instant).';
+  }
+  if (/Groq não configurada|signal_bot \(Groq\) não configurado|VITE_GROQ_PROXY_URL|VITE_GROQ_API_KEY/i.test(msg)) {
+    return msg;
+  }
+  if (/JSON inválido|não era JSON/i.test(msg)) {
+    return 'A IA retornou uma resposta que não pôde ser interpretada. Tente novamente.';
+  }
+
+  // ── Base44 remanescente (persistência/Telegram; não é mais IA) ─
   if (
     status === 402 ||
     status === 429 ||
     /credit|quota|limit|integration|plano|insufficient/i.test(msg)
   ) {
-    return 'Limite mensal de créditos de integração atingido ou indisponível no momento. Aguarde a renovação do plano ou tente novamente mais tarde.';
+    return 'Limite atingido ou indisponível no momento. Aguarde e tente novamente mais tarde.';
   }
   if (/VITE_BASE44_APP_ID|modo local/i.test(msg)) {
     return msg;

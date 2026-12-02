@@ -252,3 +252,43 @@ Em SPA estática, `VITE_GROQ_API_KEY` vai no JS público — qualquer um pode us
 - **Dados de mercado reais** (velas ao vivo em `BollingerStrategy`, que antes usavam Base44 + internet) **não** são fornecidos pela Groq; o app tem **motor BB+MA14 determinístico local** (`src/utils`, `npm test`) como fonte de verdade para sinais. A IA é análise/formatação, **não recomendação financeira**.
 - **Sem Telegram.** Sinais são gravados como `SignalAlert` (`src/utils/signalAlert.js` → `persistSignalAlert`); nenhuma entrega externa. Aba/página Telegram e `telegramNotifier` removidos.
 - Sem `VITE_GROQ_PROXY_URL`/`VITE_GROQ_API_KEY`, recursos de IA ficam indisponíveis; **app segue funcionando** com o motor local.
+
+---
+
+## 🌍 GLOBAL MARKET INTELLIGENCE AI
+
+Módulo **GLOBAL MARKET INTELLIGENCE AI** (app `/GlobalMarketIntelligence`, aba **Global AI**) + **backend real** em [`economic-intelligence/`](./economic-intelligence) (Node 22, **SQLite persistente `node:sqlite`**, **agendador automático**, **SSE**, **cache**, **logs**, **alertas**, **diagnóstico**). **Não é só tela visual.** Preserva funcionalidades/identidade existentes.
+
+### Backend
+```bash
+cd economic-intelligence && npm start          # PORT=8787; EI_DB_PATH; EI_POLL_INTERVAL_MS
+node economic-intelligence/test-integrations.js # testa CADA integração individualmente
+```
+Render: serviço `economic-intelligence` (rootDir `economic-intelligence`, `npm start`, `/health`, **disco persistente** `EI_DB_PATH`, ou **Postgres externo**); app `VITE_ECONOMIC_INTELLIGENCE_URL=https://...`. Bloco comentado em `render.yaml`. 
+
+### Conectores por fonte (`src/connectors/*`)
+Cada fonte = conector independente (`auth`, `fetch`, `normalize`, `testIntegration`, **rate-limit**, **tratamento de erros**, `license`, `status`). **Sem scraping; só APIs oficiais/feeds autorizados.**
+
+- **Notícias:** Reuters, Bloomberg, Financial Times, CNBC, MarketWatch, FXStreet, Investing.com → **licenciados**; requerem **API/feed autorizado** + credencial (`*_FEED_URL`/`*_API_KEY`). Sem credencial → `unlicensed`/`needs_credentials`, **nunca** marcados conectados.
+- **Bancos centrais:** FED, ECB, BOJ, BOE, PBOC, BOC, SNB, RBA, RBNZ, BCB → **feeds/APIs oficiais**. *(Verificado neste ambiente: FED, ECB, BOJ, BOE, BOC, RBA, BCB, BIS, FMI, Banco Mundial, OCDE retornam dados reais. PBOC/SNB/RBNZ `unavailable` por falta de feed público estável — não marcados conectados.)*
+- **Instituições:** BIS, FMI (IMF), Banco Mundial, OCDE (OECD), OMC (WTO; `WTO_API_KEY`).
+- **Dados/APIs:** Trading Economics, Finnhub, Twelve Data, Alpha Vantage, Benzinga, **FRED** → **chave via env** (segredos **nunca** no frontend; `sync:false` no Render). `connected` só após `testIntegration` confirmar **dados reais**.
+
+### Monitoramento
+- **Indicadores:** CPI/Inflação, PCE, PIB, NFP, desemprego, PMI industrial/serviços, varejo, decisões de juros, atas, discursos, pedidos seguro-desemprego, balança comercial, estoques petróleo, dívida pública, rendimentos. Campos: **anterior, previsão, divulgado, horário, país, fonte, impacto esperado**.
+- **Mercados:** Ásia (Nikkei 225, China A50, Hang Seng), Europa (DAX 40, CAC 40, FTSE 100), EUA (Nasdaq 100, Dow, S&P 500), **Forex** (DXY, EUR/USD, USD/JPY, GBP/USD, USD/CAD, AUD/USD, USD/CHF), **Juros** (US10Y, US02Y + internacionais), **Commodities** (ouro, prata, petróleo, gás), **Volatilidade** (VIX). Preços **reais** só com provedor conectado; **nada inventado**.
+- **`GET /api/markets/instruments`.**
+
+### IA (Groq gratuito, **chave no backend** `GROQ_API_KEY`, não frontend)
+Lê notícias **coletadas**; **não inventa**; informa indisponível; separa **fatos confirmados × expectativas × hipóteses**; classifica **IMPACTO MUITO ALTO/ALTO/MODERADO/BAIXO**; ativos afetados + motivo; identifica **decisões BC**, **mudanças expectativas de juros**, **divergências**, **volatilidade**; **cruza** moedas/índices/juros/commodities; **não dá compra/venda só pela notícia** (confirma reação de preços/juros); **não mostra probabilidade sem histórico estatístico validado**; **relatórios automáticos** (`/api/report`); distingue **publicação × coleta**; mostra fonte/link. Sem `GROQ_API_KEY` → `unprocessed`, nada inferido.
+
+### Alertas (`/api/alerts`, `/api/alerts/preferences`, SSE `/events`)
+Banco central, notícia alto impacto, indicador divulgado, expectativa de juros inesperada, divergência entre ativos correlacionados, risco de volatilidade. **Dedupe** (não duplica). **Filtros por país, moeda, ativo, importância** (+ tipo; `min_severity`).
+
+### Banco de dados persistente
+`news`, `indicators`, `central_bank_decisions`, `market_quotes`, `economic_events`, `analyses`, `alerts`, `alert_preferences`, `sources`, `collection_runs`, `cache`. Cada info: **fonte, timestamp (publicação + coleta), status de validação, id da atualização**. Cache. 
+
+### Diagnóstico / qualidade
+`GET /api/diagnostics`, `POST /api/sources/:id/test`, `POST /api/sources/test-all`, `GET /api/runs`. **`connected` só com dados reais.** `unavailable`, `needs_credentials`, `unlicensed`, `error`, `untested`. Fonte atrasada `stale`. **Não marca conectada sem provar.** Logs de execução. Segredos só `env`, **nunca** retornados. `npm test` + `npm run build` verdes. 
+
+> **Realidade honesta:** sem credenciais/licença (`FRED_API_KEY`, Finnhub, Twelve Data, Alpha Vantage, Trading Economics, Benzinga, WTO, feeds Reuters/Bloomberg/FT/…) essas fontes ficam `needs_credentials`/`unlicensed`. Sem `GROQ_API_KEY` backend, IA `unprocessed`. Fontes oficiais **gratuitas sem chave** já funcionam (verificado). **WebSocket opcional**; usa **SSE**. Não garante 100% tempo real onde a fonte não oferece.

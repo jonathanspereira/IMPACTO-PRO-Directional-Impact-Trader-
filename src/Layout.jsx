@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, BookOpen, LayoutDashboard, Zap } from 'lucide-react';
+import { Activity, BookOpen, Globe2, LayoutDashboard, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/TradeJournal', label: 'Diário', icon: BookOpen },
+  { to: '/GlobalMarketIntelligence', label: 'Global AI', icon: Globe2 },
 ];
 
 export default function Layout({ children }) {
@@ -83,7 +84,7 @@ export default function Layout({ children }) {
 
       {/* Mobile Bottom Navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800/80 bg-slate-950/95 backdrop-blur-xl md:hidden">
-        <div className="grid grid-cols-2 gap-1 px-2 py-2">
+        <div className="grid grid-cols-3 gap-1 px-2 py-2">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.to;

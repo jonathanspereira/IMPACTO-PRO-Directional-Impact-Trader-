@@ -1,0 +1,13 @@
+{
+  "name": "impacto-pro-economic-intelligence",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GLOBAL MARKET INTELLIGENCE AI — backend de inteligência econômica global (conectores reais, DB persistente, agendador, IA, alertas, diagnóstico).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test-integrations": "node test-integrations.js"
+  },
+  "engines": { "node": ">=22" }
+}

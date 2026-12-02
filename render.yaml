@@ -48,6 +48,9 @@ services:
         sync: false                   # URL do groq-proxy (Render service)
       - key: VITE_GROQ_MODEL
         value: llama-3.3-70b-versatile
+      # GLOBAL MARKET INTELLIGENCE AI — URL do backend economic-intelligence/
+      - key: VITE_ECONOMIC_INTELLIGENCE_URL
+        sync: false
       # DEV-only (inseguro em produção; prefira VITE_GROQ_PROXY_URL):
       # - key: VITE_GROQ_API_KEY
       #   sync: false
@@ -127,4 +130,39 @@ services:
 #
 # Depois, na app acima, defina VITE_GROQ_PROXY_URL=https://impacto-pro-groq-proxy.onrender.com
 # e REBUILD a app (variáveis VITE_* são embutidas no build estático).
+# ────────────────────────────────────────────────────────────
+
+# ────────────────────────────────────────────────────────────
+# GLOBAL MARKET INTELLIGENCE AI (backend econômico real; persistente)
+# ------------------------------------------------------------
+# services:
+#   - type: web
+#     name: impacto-pro-economic-intelligence
+#     runtime: node
+#     branch: main
+#     rootDir: economic-intelligence
+#     buildCommand: npm install
+#     startCommand: npm start
+#     healthCheckPath: /health
+#     disk:                          # persistência SQLite (plano pago; senão use Postgres externo)
+#       name: ei-data
+#       mountPath: /var/data
+#       sizeGB: 1
+#     envVars:
+#       - key: EI_DB_PATH
+#         value: /var/data/economic-intelligence.db
+#       - key: EI_POLL_INTERVAL_MS
+#         value: "120000"
+#       - key: GROQ_API_KEY          # LLM backend; NUNCA no frontend
+#         sync: false
+#       - key: GROQ_MODEL
+#         value: llama-3.3-70b-versatile
+#       - key: EI_CORS_ORIGIN
+#         value: https://impacto-pro.onrender.com
+#       # chaves de provedores (sync:false; ver GET /api/sources missing_env):
+#       # FRED_API_KEY, FINNHUB_API_KEY, TWELVEDATA_API_KEY, ALPHAVANTAGE_API_KEY,
+#       # TRADINGECONOMICS_API_KEY, BENZINGA_API_KEY, WTO_API_KEY,
+#       # REUTERS_*, BLOOMBERG_*, FT_*, CNBC_*, MARKETWATCH_*, FXSTREET_*, INVESTING_*...
+#
+# Na app acima: VITE_ECONOMIC_INTELLIGENCE_URL=https://impacto-pro-economic-intelligence.onrender.com
 # ────────────────────────────────────────────────────────────

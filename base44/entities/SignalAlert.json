@@ -10,7 +10,10 @@
     },
     "direction": {
       "type": "string",
-      "enum": ["buy", "sell"],
+      "enum": [
+        "buy",
+        "sell"
+      ],
       "description": "Direção do sinal"
     },
     "entry_price": {
@@ -30,17 +33,19 @@
       "type": "string",
       "description": "Timeframe do gráfico (ex.: 5min, 15min)"
     },
-    "notified_telegram": {
-      "type": "boolean",
-      "default": false,
-      "description": "Indica se o sinal já foi confirmado no Telegram"
-    },
     "result": {
       "type": "string",
-      "enum": ["pending", "win", "loss"],
+      "enum": [
+        "pending",
+        "win",
+        "loss"
+      ],
       "default": "pending",
       "description": "Resultado do backtest automático (TP 15 pips / SL 10 pips)"
     }
   },
-  "required": ["pair", "direction"]
+  "required": [
+    "pair",
+    "direction"
+  ]
 }

@@ -250,8 +250,8 @@ function createLocalClient() {
   return { entities, agents, integrations, auth, isLocalFallback: true };
 }
 
-// Base44 continua para PERSISTÊNCIA (entities/auth/conversas) e,
-// em produção, conexão Telegram — mas a IA NÃO usa mais Base44.
+// Base44 continua para PERSISTÊNCIA (entities/auth/conversas); sem Telegram.
+// A IA NÃO usa mais Base44.
 const rawBase44 = APP_ID
   ? createClient({
       appId: APP_ID,
@@ -309,7 +309,7 @@ export function formatAIErrorMessage(err) {
     return 'A IA retornou uma resposta que não pôde ser interpretada. Tente novamente.';
   }
 
-  // ── Base44 remanescente (persistência/Telegram; não é mais IA) ─
+  // ── Base44 remanescente (persistência; não é mais IA) ─
   if (
     status === 402 ||
     status === 429 ||

@@ -18,10 +18,23 @@ const http = require('http');
 
 const PORT = Number(process.env.PORT || 10000);
 const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
-const GROQ_MODEL = (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim();
+const GROQ_MODEL = sanitizeModel(process.env.GROQ_MODEL || 'llama-3.3-70b-versatile');
 const GROQ_BASE_URL = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const MAX_BODY = 1 * 1024 * 1024; // 1 MB
+
+// Modelos Groq de classificação/safeguard exigem "single user message"; não servem para chat.
+function isClassificationModel(name) {
+  const s = String(name || '').toLowerCase();
+  if (!s) return false;
+  return s.includes('guard') || s.includes('safeguard') || s.includes('safe-guard') ||
+    s.includes('classif') || s.includes('moderation') || s.includes('injection') ||
+    s.includes('content-safety') || s.endsWith('-classifier') || /prompt[\s_-]?attack/.test(s);
+}
+function sanitizeModel(name) {
+  const m = String(name || '').trim();
+  return !m || isClassificationModel(m) ? 'llama-3.3-70b-versatile' : m;
+}
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', CORS_ORIGIN);
@@ -77,7 +90,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Modelo padrão; NÃO confia no Authorization do cliente.
-  if (!payload.model) payload.model = GROQ_MODEL;
+  // NUNCA repassa modelo de classificação/safeguard (single-user-only).
+  payload.model = payload.model ? sanitizeModel(payload.model) : GROQ_MODEL;
   payload.stream = false;
 
   try {

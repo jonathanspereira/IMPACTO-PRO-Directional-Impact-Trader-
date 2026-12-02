@@ -2,9 +2,9 @@
 // signal_bot — agente de IA do Impacto Pro, agora com GROQ (gratuito)
 // ------------------------------------------------------------
 // Substitui o agente Base44 `signal_bot`. Reaproveita as instruções
-// originais de `base44/agents/signal_bot.jsonc` como system prompt.
+// de `base44/agents/signal_bot.jsonc` como system prompt. Sem Telegram.
 //
-// Conversa (mensagens/histórico) e entrega (Telegram/Base44 entities)
+// Conversa (mensagens/histórico) e persistência (Base44 entities)
 // são responsabilidades SEPARADAS; aqui só geramos a resposta do LLM.
 // ============================================================
 
@@ -20,7 +20,6 @@ function safeParse(raw, fallback = {}) {
 
 export const signalBotConfig = safeParse(signalBotRaw, {});
 export const SIGNAL_BOT_INSTRUCTIONS = signalBotConfig.instructions || '';
-export const SIGNAL_BOT_TELEGRAM_GREETING = signalBotConfig.telegram_greeting || '';
 
 const AJUDA_FALLBACK =
   'Comandos: /sinais — listar sinais recentes; /ajuda — ver comandos e regras. ' +

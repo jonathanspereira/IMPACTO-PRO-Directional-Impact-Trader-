@@ -1,6 +1,6 @@
 # Impacto Pro · Directional Impact Trader
 
-Aplicação web de trading que implementa o **Método de Impacto Direcional** — antecipação de direção de ativos a partir de eventos econômicos, confirmada pelo gatilho técnico **Bandas de Bollinger (20, 2.0) + MA14**, com envio automático de sinais para o Telegram e registro em Diário de Trades.
+Aplicação web de trading que implementa o **Método de Impacto Direcional** — antecipação de direção de ativos a partir de eventos econômicos, confirmada pelo gatilho técnico **Bandas de Bollinger (20, 2.0) + MA14**, com registro de sinais em Diário de Trades (sem Telegram).
 
 🌐 **App publicado:** <https://directional-impact-trade.base44.app>
 
@@ -13,7 +13,7 @@ Aplicação web de trading que implementa o **Método de Impacto Direcional** �
 | Frontend | React 18 + Vite + JSX |
 | Estilo | Tailwind CSS 3 |
 | Ícones | lucide-react |
-| Backend/DB | Base44 (SDK + entidades + Telegram) |
+| Backend/DB | Base44 (SDK + entidades) |
 | Estado | @tanstack/react-query |
 | Datas | date-fns (pt-BR) |
 | Container | Docker (multi-stage) + Nginx |
@@ -134,7 +134,7 @@ docker compose down --rmi all --volumes
 
 | Variável | Descrição | Padrão |
 |----------|-----------|--------|
-| `VITE_BASE44_APP_ID` | ID do app Base44 (persistência na nuvem + Telegram; **não** é mais IA) | *(vazio — modo local)* |
+| `VITE_BASE44_APP_ID` | ID do app Base44 (persistência na nuvem; **não** é mais IA) | *(vazio — modo local)* |
 | `VITE_BASE44_SERVER_URL` | URL customizada do servidor Base44 | *(padrão da plataforma)* |
 | `PORT` | Porta exposta pelo container de produção | `3000` |
 | `DEV_PORT` | Porta do servidor Vite (desenvolvimento) | `5173` |
@@ -215,10 +215,10 @@ O **agente de IA do Base44** foi substituído pela **Groq** (provedor **gratuito
 - Agente **`signal_bot`** → **Groq** (`src/api/signalBot.js` → `signalBotReply`), reaproveitando as instruções de `base44/agents/signal_bot.jsonc`; `/sinais`, `/ajuda`, sinais recentes (`SignalAlert`).
 - `formatAIErrorMessage` cobre erros Groq (chave, 429 rate limit, modelo, JSON).
 - `model: 'gemini_3_8_flash'` etc. do Base44 são **ignorados** → modelo Groq.
-- **Base44 continua** para **persistência** (`entities`), **conversas** (`agents` storage) e **conexão Telegram**.
+- **Base44 continua** apenas para **persistência** (`entities`, `agents` storage); **sem Telegram**.
   Toda inferência que **este app inicia** usa Groq (`InvokeLLM` + `signalBotReply`).
   **Ressalva honesta (Base44 cloud):** com `VITE_BASE44_APP_ID`, `base44.agents.addMessage` ainda chama o Base44, que
-  **pode executar o agente `signal_bot` do Base44** (LLM próprio) + Telegram. Para **garantir inferência 100% Groq**,
+  **pode executar o agente `signal_bot` do Base44** (LLM próprio). Para **garantir inferência 100% Groq**,
   **remova/desative o agente `signal_bot` no Base44** e use `signalBotReply`, ou rode **modo local** (sem `VITE_BASE44_APP_ID`).
   No **modo local**, `signal_bot` já é **Groq** (`agents.addMessage` gera resposta via Groq).
 
@@ -250,5 +250,5 @@ Em SPA estática, `VITE_GROQ_API_KEY` vai no JS público — qualquer um pode us
 - **Sem web search embutido.** `add_context_from_internet: true` é **no-op**; o modelo é instruído a **não inventar** notícias/cotações. Recursos que pediam "manchetes recentes" (ex.: `LiveMarketNews`) **não** têm fonte real-time sem provedor de notícias/web-search adicional.
 - **`file_urls`** não suportado (sem visão Groq aqui).
 - **Dados de mercado reais** (velas ao vivo em `BollingerStrategy`, que antes usavam Base44 + internet) **não** são fornecidos pela Groq; o app tem **motor BB+MA14 determinístico local** (`src/utils`, `npm test`) como fonte de verdade para sinais. A IA é análise/formatação, **não recomendação financeira**.
-- **Entrega no Telegram** continua via **Base44** (conector Telegram do `signal_bot`); trocar a IA **não** remove a necessidade de Base44 para envio no Telegram. Sem Base44, `dispatchSignalNotification` não tem conversas para entregar. Para Telegram 100% independente, seria preciso bot próprio (`sendMessage` da Bot API) — fora deste escopo.
+- **Sem Telegram.** Sinais são gravados como `SignalAlert` (`src/utils/signalAlert.js` → `persistSignalAlert`); nenhuma entrega externa. Aba/página Telegram e `telegramNotifier` removidos.
 - Sem `VITE_GROQ_PROXY_URL`/`VITE_GROQ_API_KEY`, recursos de IA ficam indisponíveis; **app segue funcionando** com o motor local.

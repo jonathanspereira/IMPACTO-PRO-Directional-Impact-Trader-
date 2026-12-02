@@ -23,7 +23,7 @@
 # Variáveis VITE_* são lidas pelo Vite em tempo de build e EMBUTIDAS no
 # bundle estático. Defina-as no Render ANTES do build.
 #
-# Base44 (só persistência/Telegram): VITE_BASE44_APP_ID, VITE_BASE44_SERVER_URL.
+# Base44 (só persistência): VITE_BASE44_APP_ID, VITE_BASE44_SERVER_URL. Sem Telegram.
 #   Sem VITE_BASE44_APP_ID o app roda em "modo local" (localStorage).
 #
 # IA gratuita GROQ (substitui Base44 InvokeLLM + signal_bot):

@@ -34,7 +34,35 @@ export function getGroqApiKey() {
 }
 
 export function getGroqModel() {
-  return (ENV.VITE_GROQ_MODEL || GROQ_DEFAULT_MODEL).trim() || GROQ_DEFAULT_MODEL;
+  const m = (ENV.VITE_GROQ_MODEL || GROQ_DEFAULT_MODEL).trim() || GROQ_DEFAULT_MODEL;
+  // NUNCA usar modelos de classificação/safeguard como modelo de chat.
+  return isClassificationModel(m) ? GROQ_DEFAULT_MODEL : m;
+}
+
+/**
+ * Modelos Groq de CLASSIFICAÇÃO de texto / safeguard NÃO servem para chat
+ * completions. Eles exigem "a single user message" (sem system) e rejeitam
+ * nosso formato `[system, user]` →
+ *   "messages must contains a single user message for text classification models".
+ * Causa típica: `VITE_GROQ_MODEL`/`GROQ_MODEL`/`model` apontando para
+ *   meta-llama/llama-prompt-guard-2-*, meta-llama/Llama-Guard-4-12B,
+ *   openai/gpt-oss-safeguard-20b, *-classifier, *-moderation, etc.
+ */
+export function isClassificationModel(name) {
+  const s = String(name || '').toLowerCase();
+  if (!s) return false;
+  return (
+    s.includes('guard') ||
+    s.includes('prompt-guard') ||
+    s.includes('safeguard') ||
+    s.includes('safe-guard') ||
+    s.includes('classif') ||
+    s.includes('moderation') ||
+    s.includes('injection') ||
+    s.includes('content-safety') ||
+    s.endsWith('-classifier') ||
+    /prompt[\s_-]?attack/.test(s)
+  );
 }
 
 export function getGroqProxyUrl() {
@@ -73,6 +101,8 @@ function resolveModel(requested) {
   if (!m || BASE44_MODEL_HINTS.has(m) || m.startsWith('gemini') || m.startsWith('gpt')) {
     return getGroqModel();
   }
+  // Nome próprio: só aceita se NÃO for modelo de classificação/safeguard.
+  if (isClassificationModel(m)) return getGroqModel();
   // Só aceita nome de modelo Groq se explicitamente um id Groq (heurística leve).
   return m;
 }

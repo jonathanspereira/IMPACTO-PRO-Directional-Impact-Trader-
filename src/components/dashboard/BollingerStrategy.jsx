@@ -7,7 +7,6 @@ import {
   ChevronDown,
   Loader2,
   RefreshCw,
-  Send,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
@@ -19,7 +18,7 @@ import {
 } from '@/utils/bollingerEngine';
 import { STRATEGY_ASSETS, STRATEGY_TIMEFRAMES } from '@/utils/constants';
 import { playSignalSound } from '@/utils/soundAlert';
-import { dispatchSignalNotification } from '@/utils/telegramNotifier';
+import { persistSignalAlert } from '@/utils/signalAlert';
 import { formatSaoPaulo } from '@/utils/datePtBr';
 import { formatAssetPrice } from '@/utils/constants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,7 +26,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { Link } from 'react-router-dom';
 
 // ── Mini Candlestick Chart (SVG) ───────────────────────────────────────────────
 function MiniCandleChart({ candles, indicators, signals }) {
@@ -175,7 +173,7 @@ export default function BollingerStrategy() {
     if (res.latestSignal && res.latestSignal.id !== prevSignalId.current) {
       prevSignalId.current = res.latestSignal.id;
       if (soundEnabled) playSignalSound(res.latestSignal.direction);
-      dispatchSignalNotification(res.latestSignal, { persist: true }).catch(() => {});
+      persistSignalAlert(res.latestSignal).catch(() => {});
     }
   }, [pair, timeframe, runAnalysis, soundEnabled]);
 
@@ -213,7 +211,7 @@ export default function BollingerStrategy() {
       if (res.latestSignal && res.latestSignal.id !== prevSignalId.current) {
         prevSignalId.current = res.latestSignal.id;
         if (soundEnabled) playSignalSound(res.latestSignal.direction);
-        dispatchSignalNotification(res.latestSignal, { persist: true }).catch(() => {});
+        persistSignalAlert(res.latestSignal).catch(() => {});
       }
     } catch (err) {
       setLiveError(formatAIErrorMessage(err));
@@ -254,11 +252,6 @@ export default function BollingerStrategy() {
             >
               {soundEnabled ? <Bell className="h-4 w-4 text-cyan-400" /> : <BellOff className="h-4 w-4" />}
             </button>
-            <Button size="icon" variant="ghost" asChild>
-              <Link to="/TelegramSetup" title="Configurar Telegram">
-                <Send className="h-4 w-4 text-violet-400" />
-              </Link>
-            </Button>
             <Button
               size="sm"
               variant="secondary"

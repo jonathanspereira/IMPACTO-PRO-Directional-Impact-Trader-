@@ -129,39 +129,55 @@ export async function groqChat(messages, opts = {}) {
   // Com proxy, NÃO envie a chave do navegador; o servidor injeta.
   if (!proxy && getGroqApiKey()) headers.Authorization = `Bearer ${getGroqApiKey()}`;
 
-  const body = {
+  const baseBody = {
     model: resolveModel(opts.model || getGroqModel()),
     messages,
     temperature: typeof opts.temperature === 'number' ? opts.temperature : 0.3,
     ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
-    ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
     ...(opts.stream === true ? { stream: true } : { stream: false }),
   };
 
-  let res;
-  try {
-    res = await fetch(buildUrl(), { method: 'POST', headers, body: JSON.stringify(body), signal: opts.signal });
-  } catch (netErr) {
-    throw new Error(`Falha de rede ao contatar a Groq${proxy ? ' via proxy' : ''}: ${netErr.message}`);
-  }
-
-  if (!res.ok) {
-    let detail = '';
+  const doRequest = async (body) => {
+    let res;
     try {
-      const j = await res.json();
-      detail = j?.error?.message || j?.message || '';
-    } catch {
-      try { detail = await res.text(); } catch { /* ignore */ }
+      res = await fetch(buildUrl(), { method: 'POST', headers, body: JSON.stringify(body), signal: opts.signal });
+    } catch (netErr) {
+      throw new Error(`Falha de rede ao contatar a Groq${proxy ? ' via proxy' : ''}: ${netErr.message}`);
     }
-    const e = new Error(detail || `Groq HTTP ${res.status}`);
-    e.status = res.status;
-    e.provider = 'groq';
-    throw e;
-  }
+    if (!res.ok) {
+      let detail = '';
+      try { const j = await res.json(); detail = j?.error?.message || j?.message || ''; }
+      catch { try { detail = await res.text(); } catch { /* ignore */ } }
+      const e = new Error(detail || `Groq HTTP ${res.status}`);
+      e.status = res.status; e.provider = 'groq';
+      // marca failed_generation para retry
+      e.failedGeneration = isFailedGeneration(detail) || isFailedGeneration(e.message);
+      throw e;
+    }
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content ?? '';
+  };
 
-  const data = await res.json();
-  const content = data?.choices?.[0]?.message?.content ?? '';
-  return content;
+  // JSON mode primeiro
+  const body = opts.jsonMode ? { ...baseBody, response_format: { type: 'json_object' } } : baseBody;
+  try {
+    return await doRequest(body);
+  } catch (err) {
+    // ── Groq `failed_generation`: retry ONCE, mais simples ──
+    // temperature=0 + DROP response_format; parser local extrai JSON (não inventa).
+    if (err?.failedGeneration || isFailedGeneration(err?.message)) {
+      const retry = { ...baseBody, temperature: 0 };
+      delete retry.response_format;
+      return await doRequest(retry);
+    }
+    throw err;
+  }
+}
+
+/** Detecta erro Groq `failed_generation` / 'Failed to generate JSON'. */
+export function isFailedGeneration(msg) {
+  const s = String(msg || '').toLowerCase();
+  return s.includes('failed_generation') || s.includes('failed to generate json') || s.includes('failed to generate');
 }
 
 // ── JSON robusto ────────────────────────────────────────────
@@ -276,12 +292,23 @@ export async function invokeLLM(options = {}) {
     { role: 'user', content: String(prompt) },
   ];
 
-  const content = await groqChat(messages, {
-    model: model || undefined,
-    temperature: typeof temperature === 'number' ? temperature : undefined,
-    maxTokens: max_tokens || maxTokens || undefined,
-    jsonMode: wantsJson, // Groq exige "json" nas mensagens; system já contém.
-  });
+  let content;
+  try {
+    content = await groqChat(messages, {
+      model: model || undefined,
+      temperature: typeof temperature === 'number' ? temperature : undefined,
+      maxTokens: max_tokens || maxTokens || undefined,
+      jsonMode: wantsJson, // Groq exige "json" nas mensagens; system já contém.
+    });
+  } catch (genErr) {
+    // `failed_generation` persistente após retry → NÃO inventa; erro honesto.
+    if (isFailedGeneration(genErr?.message)) {
+      const e = new Error('Groq não conseguiu gerar JSON válido (failed_generation). Simplifique o schema/pedido.');
+      e.provider = 'groq'; e.failedGeneration = true; e.cause = genErr;
+      throw e;
+    }
+    throw genErr;
+  }
 
   if (!wantsJson) return content;
 

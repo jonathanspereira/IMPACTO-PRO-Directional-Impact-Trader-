@@ -1,0 +1,52 @@
+# ============================================================
+# Impacto Pro · ALL-IN-ONE (Render Web Service Docker, UM serviço)
+# App estático (Nginx) + backend Node "economic-intelligence" no MESMO container.
+# Um único $PORT (Render injeta). same-origin /api + /events.
+# Persistência SQLite em /var/data (Render disk) OU Postgres externo (EI_DB_PATH).
+# ============================================================
+
+# ── Stage 1: build app (Node 22) ────────────────────────────
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund --ignore-scripts
+COPY . .
+# same-origin: app chama /api + /events no próprio domínio (sem URL externa).
+ARG VITE_ECONOMIC_INTELLIGENCE_URL="/"
+ENV VITE_ECONOMIC_INTELLIGENCE_URL=$VITE_ECONOMIC_INTELLIGENCE_URL
+ARG VITE_GROQ_PROXY_URL=""
+ARG VITE_GROQ_MODEL="llama-3.3-70b-versatile"
+ARG VITE_BASE44_APP_ID=""
+ARG VITE_BASE44_SERVER_URL=""
+ENV VITE_GROQ_PROXY_URL=$VITE_GROQ_PROXY_URL
+ENV VITE_GROQ_MODEL=$VITE_GROQ_MODEL
+ENV VITE_BASE44_APP_ID=$VITE_BASE44_APP_ID
+ENV VITE_BASE44_SERVER_URL=$VITE_BASE44_SERVER_URL
+RUN npm test && npm run build
+
+# ── Stage 2: runtime (Node + Nginx) ─────────────────────────
+FROM node:22-alpine AS production
+RUN apk add --no-cache nginx gettext
+WORKDIR /app
+
+# app estático
+COPY --from=builder /app/dist /usr/share/nginx/html
+# backend
+COPY --from=builder /app/economic-intelligence /app/economic-intelligence
+
+# nginx
+COPY nginx.allinone.conf.template /etc/nginx/templates/allinone.conf.template
+COPY scripts/allinone-entrypoint.sh /usr/local/bin/allinone-entrypoint.sh
+RUN chmod +x /usr/local/bin/allinone-entrypoint.sh \
+    && mkdir -p /var/data /var/cache/nginx /run/nginx /var/log/nginx /etc/nginx/http.d
+
+ENV PORT=10000
+ENV EI_BACKEND_PORT=8787
+ENV EI_DB_PATH=/var/data/economic-intelligence.db
+ENV VITE_ECONOMIC_INTELLIGENCE_URL=/
+
+EXPOSE 10000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD wget -qO- "http://127.0.0.1:${PORT}/api/diagnostics" >/dev/null || exit 1
+
+ENTRYPOINT ["/usr/local/bin/allinone-entrypoint.sh"]

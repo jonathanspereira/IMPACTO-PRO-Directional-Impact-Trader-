@@ -39,6 +39,9 @@ ARG VITE_GROQ_API_KEY=""
 ENV VITE_GROQ_PROXY_URL=$VITE_GROQ_PROXY_URL
 ENV VITE_GROQ_MODEL=$VITE_GROQ_MODEL
 ENV VITE_GROQ_API_KEY=$VITE_GROQ_API_KEY
+# GLOBAL MARKET INTELLIGENCE AI — URL backend (embutida no build; sem chave).
+ARG VITE_ECONOMIC_INTELLIGENCE_URL=""
+ENV VITE_ECONOMIC_INTELLIGENCE_URL=$VITE_ECONOMIC_INTELLIGENCE_URL
 
 # Testes + build reprodutível. `.dockerignore` NÃO exclui `tests/`
 # (testes rodam no stage de build e não são copiados para a imagem final).

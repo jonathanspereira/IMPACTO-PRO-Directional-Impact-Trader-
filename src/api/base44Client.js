@@ -305,6 +305,9 @@ export function formatAIErrorMessage(err) {
   if (/Groq não configurada|signal_bot \(Groq\) não configurado|VITE_GROQ_PROXY_URL|VITE_GROQ_API_KEY/i.test(msg)) {
     return msg;
   }
+  if (/failed_generation|Failed to generate JSON/i.test(msg)) {
+    return 'A Groq não conseguiu gerar JSON válido (failed_generation). Simplifique o pedido/schema e tente novamente.';
+  }
   if (/JSON inválido|não era JSON/i.test(msg)) {
     return 'A IA retornou uma resposta que não pôde ser interpretada. Tente novamente.';
   }

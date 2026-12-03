@@ -5,7 +5,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-const API = (import.meta.env.VITE_ECONOMIC_INTELLIGENCE_URL || '').replace(/\/+$/, '');
+const _API_RAW = String(import.meta.env.VITE_ECONOMIC_INTELLIGENCE_URL ?? '').trim();
+// same-origin (modelo Docker all-in-one): '/', '.', 'same-origin' → usa domínio próprio (/api,/events)
+const SAME_ORIGIN = _API_RAW === '/' || _API_RAW === '.' || _API_RAW.toLowerCase() === 'same-origin';
+const API = SAME_ORIGIN ? '' : _API_RAW.replace(/\/+$/, '');
+const CONFIGURED = SAME_ORIGIN || Boolean(API);
 
 const AREAS = [
   { id: 'global', label: 'Painel Global', icon: Globe2 },
@@ -26,7 +30,7 @@ const STATUS_LABEL = { connected: 'CONECTADO', needs_credentials: 'PRECISA CREDE
 const IMPACT_COLOR = { IMPACTO_MUITO_ALTO: 'rose', IMPACTO_ALTO: 'amber', IMPACTO_MODERADO: 'cyan', IMPACTO_BAIXO: 'neutral' };
 
 async function api(path, opts) {
-  if (!API) throw new Error('VITE_ECONOMIC_INTELLIGENCE_URL não configurada');
+  if (!CONFIGURED) throw new Error('VITE_ECONOMIC_INTELLIGENCE_URL não configurada');
   const res = await fetch(`${API}${path}`, opts);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -45,7 +49,7 @@ export default function GlobalMarketIntelligence() {
   const [loading, setLoading] = useState(false);
 
   const load = async () => {
-    if (!API) { setErr('VITE_ECONOMIC_INTELLIGENCE_URL não configurada — backend Global Market Intelligence AI não conectado.'); return; }
+    if (!CONFIGURED) { setErr('VITE_ECONOMIC_INTELLIGENCE_URL não configurada — backend Global Market Intelligence AI não conectado. (Use URL externa OU "/" para same-origin all-in-one.)'); return; }
     setLoading(true); setErr('');
     try {
       const [d, n, a, an, cb, ins, s] = await Promise.allSettled([
@@ -66,7 +70,7 @@ export default function GlobalMarketIntelligence() {
 
   // SSE atualização contínua
   useEffect(() => {
-    if (!API) return;
+    if (!CONFIGURED) return;
     let es;
     try { es = new EventSource(`${API}/events`); es.addEventListener('alert', () => load()); } catch { /* ignore */ }
     return () => es && es.close();
@@ -109,7 +113,7 @@ export default function GlobalMarketIntelligence() {
               <Badge variant="neutral">alertas {diag?.counts?.alerts ?? 0}</Badge>
               <Badge variant={diag?.llm_groq ? 'success' : 'neutral'}>LLM Groq {diag?.llm_groq ? 'on' : 'off'}</Badge>
             </div>
-            {!API && <p className="text-amber-300">Backend não conectado: defina <code>VITE_ECONOMIC_INTELLIGENCE_URL</code>.</p>}
+            {!CONFIGURED && <p className="text-amber-300">Backend não conectado: defina <code>VITE_ECONOMIC_INTELLIGENCE_URL</code> ou <code>/</code> (same-origin).</p>}
           </CardContent></Card>)}
 
       {/* CENTRAL GLOBAL DE NOTÍCIAS */}

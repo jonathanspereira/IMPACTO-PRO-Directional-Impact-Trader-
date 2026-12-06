@@ -55,7 +55,7 @@ export default function MarketOpenRadar() {
       }
       const response = await base44.integrations.Core.InvokeLLM({
         model: 'llama-3.3-70b-versatile',
-        add_context_from_internet: false,
+        add_context_from_internet: true,
         prompt: `Analise a próxima abertura do mercado "${market.name}" (${market.region}, ${market.symbol}, abertura às ${String(
           market.utcHour
         ).padStart(2, '0')}:${String(market.utcMinute).padStart(

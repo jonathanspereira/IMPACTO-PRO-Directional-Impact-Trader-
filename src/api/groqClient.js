@@ -17,15 +17,22 @@
 // │ (`groq-proxy/`), que guarda `GROQ_API_KEY` no servidor.      │
 // └─────────────────────────────────────────────────────────────┘
 //
-// Limite Groq free tier: rate limits por minuto/dia (HTTP 429) e
-// sem web search embutido. `add_context_from_internet` do Base44
-// NÃO tem equivalente gratuito → no-op honesto (ver invokeLLM).
+// Limite Groq free tier: rate limits (429).
+// BROWSER SEARCH embutido em `openai/gpt-oss-*` (`tools:[{type:'browser_search'}]`, `tool_choice:'required'`, server-side, Exa).
+// `add_context_from_internet` → browser search; browser search NÃO combina com structured outputs → 2 passos.
 // ============================================================
 
 const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 
 // Modelo padrão gratuito e robusto para JSON + português.
 export const GROQ_DEFAULT_MODEL = 'llama-3.3-70b-versatile';
+// Modelos que suportam Browser Search (Groq built-in):
+export const GROQ_BROWSER_SEARCH_MODELS = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'openai/gpt-oss-safeguard-20b'];
+export const GROQ_BROWSER_SEARCH_DEFAULT_MODEL = 'openai/gpt-oss-120b';
+export function getGroqBrowserSearchModel() {
+  const m = (ENV.VITE_GROQ_BROWSER_SEARCH_MODEL || GROQ_BROWSER_SEARCH_DEFAULT_MODEL).trim();
+  return GROQ_BROWSER_SEARCH_MODELS.includes(m) ? m : GROQ_BROWSER_SEARCH_DEFAULT_MODEL;
+}
 
 const ENV = (typeof import.meta !== 'undefined' && import.meta.env) || {};
 
@@ -35,8 +42,12 @@ export function getGroqApiKey() {
 
 export function getGroqModel() {
   const m = (ENV.VITE_GROQ_MODEL || GROQ_DEFAULT_MODEL).trim() || GROQ_DEFAULT_MODEL;
-  // NUNCA usar modelos de classificação/safeguard como modelo de chat.
-  return isClassificationModel(m) ? GROQ_DEFAULT_MODEL : m;
+  // NUNCA usar modelo de classificação/safeguard como chat.
+  if (isClassificationModel(m)) return GROQ_DEFAULT_MODEL;
+  // NUNCA devolver nome NÃO-Groq (gemini/claude/gpt-4o...) como modelo Groq → 404.
+  // Para usar Gemini, defina VITE_AI_PROVIDER=gemini; NÃO VITE_GROQ_MODEL=gemini-*.
+  if (m.startsWith('gemini') || m.startsWith('claude') || m.startsWith('gpt-4') || m.startsWith('gpt_')) return GROQ_DEFAULT_MODEL;
+  return m;
 }
 
 /**
@@ -134,6 +145,9 @@ export async function groqChat(messages, opts = {}) {
     messages,
     temperature: typeof opts.temperature === 'number' ? opts.temperature : 0.3,
     ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
+    ...(opts.maxCompletionTokens ? { max_completion_tokens: opts.maxCompletionTokens } : {}),
+    ...(opts.topP != null ? { top_p: opts.topP } : {}),
+    ...(opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
     ...(opts.stream === true ? { stream: true } : { stream: false }),
   };
 
@@ -157,6 +171,14 @@ export async function groqChat(messages, opts = {}) {
     const data = await res.json();
     return data?.choices?.[0]?.message?.content ?? '';
   };
+
+  // Groq BROWSER SEARCH (built-in): tools:[{type:'browser_search'}], tool_choice:'required'.
+  // NOTA: browser search NÃO é compatível com structured outputs.
+  if (opts.browserSearch) {
+    const bs = { ...baseBody, tools: [{ type: 'browser_search' }], tool_choice: 'required' };
+    delete bs.response_format;
+    return await doRequest(bs);
+  }
 
   // JSON mode primeiro
   const body = opts.jsonMode ? { ...baseBody, response_format: { type: 'json_object' } } : baseBody;
@@ -249,8 +271,8 @@ function schemaInstruction(schema) {
  *
  * Notas honestas:
  *   • `model` do Base44 (ex.: gemini_3_8_flash) é IGNORADO → modelo Groq.
- *   • `add_context_from_internet` é NO-OP (Groq free não tem web search);
- *     o modelo é instruído a não inventar notícias/cotações.
+ *   • `add_context_from_internet` → Groq BROWSER SEARCH (`openai/gpt-oss-*`);
+ *     browser search NOT compatible with structured outputs → 2 passos; não inventa.
  *   • `file_urls` não é suportado (Groq visão não está no escopo gratuito aqui).
  */
 export async function invokeLLM(options = {}) {
@@ -272,11 +294,12 @@ export async function invokeLLM(options = {}) {
 
   let systemPrompt = (system && String(system)) || DEFAULT_SYSTEM;
 
+  // `add_context_from_internet` agora usa GROQ BROWSER SEARCH (openai/gpt-oss-*);
+  // instrução anti-invenção permanece, mas NÃO dizer "sem internet".
   if (add_context_from_internet) {
     systemPrompt +=
-      '\n\nIMPORTANTE: você NÃO tem acesso à internet em tempo real nesta chamada. ' +
-      'Não invente manchetes, cotações ou dados "mais recentes"; use apenas o que está no pedido ' +
-      'e indique quando faltar informação atual.';
+      '\n\nUse busca web (Groq browser_search) quando disponível; NUNCA invente manchetes, cotações ou dados "mais recentes"; ' +
+      'cite fontes; indique quando faltar informação; grounding != verificação.';
   }
 
   if (file_urls && (Array.isArray(file_urls) ? file_urls.length : true)) {
@@ -285,27 +308,64 @@ export async function invokeLLM(options = {}) {
   }
 
   const wantsJson = Boolean(response_json_schema);
-  if (wantsJson) systemPrompt += schemaInstruction(response_json_schema);
+  // Groq BROWSER SEARCH + JSON: NOT compatible → 2 passos. Também `add_context_from_internet`.
+  const useBrowserSearch = Boolean(add_context_from_internet);
+  const browserModel = useBrowserSearch ? getGroqBrowserSearchModel() : undefined;
 
   const messages = [
     { role: 'system', content: systemPrompt },
     { role: 'user', content: String(prompt) },
   ];
 
+  // ── Passo 1 (web search): SEM structured outputs. ──────────
+  let searchText = null;
+  if (useBrowserSearch) {
+    try {
+      searchText = await groqChat(
+        [{ role: 'user', content: String(prompt) + '\n\nPesquise na web; responda com informações reais e fontes; não invente.' }],
+        { model: browserModel, browserSearch: true, temperature: 1, maxCompletionTokens: max_tokens || maxTokens || 2048 }
+      );
+    } catch { searchText = null; } // segue sem web (honesto)
+  }
+
+  // ── `wantsJson` + browser search → 2 passos. ───────────────
+  const jsonModel = model || undefined;
+  let jsonMessages = messages;
+  if (wantsJson) {
+    systemPrompt += schemaInstruction(response_json_schema); // já embutido acima; reforça
+  }
+  if (useBrowserSearch && searchText) {
+    jsonMessages = [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: `${prompt}\n\n--- INFORMAÇÕES DA WEB (Groq browser_search; use; não invente; cite fonte) ---\n${searchText}` },
+    ];
+  } else {
+    jsonMessages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: String(prompt) }];
+  }
+
+  // ── Resposta final. ────────────────────────────────────────
   let content;
+  if (!wantsJson) {
+    // sem JSON: browser search numa só chamada
+    if (useBrowserSearch && !searchText) {
+      return await groqChat(jsonMessages.filter((m) => m.role === 'user'), { model: browserModel, browserSearch: true, temperature: 1, maxCompletionTokens: max_tokens || maxTokens || 2048 });
+    }
+    content = useBrowserSearch ? searchText : await groqChat(jsonMessages, { model: jsonModel, temperature: typeof temperature === 'number' ? temperature : undefined, maxTokens: max_tokens || maxTokens || undefined });
+    return content;
+  }
+
+  // JSON estruturado (SEM browser_search nesta chamada).
   try {
-    content = await groqChat(messages, {
-      model: model || undefined,
+    content = await groqChat(jsonMessages, {
+      model: jsonModel,
       temperature: typeof temperature === 'number' ? temperature : undefined,
       maxTokens: max_tokens || maxTokens || undefined,
-      jsonMode: wantsJson, // Groq exige "json" nas mensagens; system já contém.
+      jsonMode: true,
     });
   } catch (genErr) {
-    // `failed_generation` persistente após retry → NÃO inventa; erro honesto.
     if (isFailedGeneration(genErr?.message)) {
       const e = new Error('Groq não conseguiu gerar JSON válido (failed_generation). Simplifique o schema/pedido.');
-      e.provider = 'groq'; e.failedGeneration = true; e.cause = genErr;
-      throw e;
+      e.provider = 'groq'; e.failedGeneration = true; e.cause = genErr; throw e;
     }
     throw genErr;
   }

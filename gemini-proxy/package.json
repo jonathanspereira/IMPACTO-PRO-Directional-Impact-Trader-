@@ -1,0 +1,1 @@
+{ "name":"impacto-pro-gemini-proxy","version":"1.0.0","private":true,"description":"Proxy server-side para Gemini; guarda GEMINI_API_KEY fora do frontend.","main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=18"} }

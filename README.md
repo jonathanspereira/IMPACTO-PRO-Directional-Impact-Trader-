@@ -292,3 +292,21 @@ Banco central, notícia alto impacto, indicador divulgado, expectativa de juros 
 `GET /api/diagnostics`, `POST /api/sources/:id/test`, `POST /api/sources/test-all`, `GET /api/runs`. **`connected` só com dados reais.** `unavailable`, `needs_credentials`, `unlicensed`, `error`, `untested`. Fonte atrasada `stale`. **Não marca conectada sem provar.** Logs de execução. Segredos só `env`, **nunca** retornados. `npm test` + `npm run build` verdes. 
 
 > **Realidade honesta:** sem credenciais/licença (`FRED_API_KEY`, Finnhub, Twelve Data, Alpha Vantage, Trading Economics, Benzinga, WTO, feeds Reuters/Bloomberg/FT/…) essas fontes ficam `needs_credentials`/`unlicensed`. Sem `GROQ_API_KEY` backend, IA `unprocessed`. Fontes oficiais **gratuitas sem chave** já funcionam (verificado). **WebSocket opcional**; usa **SSE**. Não garante 100% tempo real onde a fonte não oferece.
+
+---
+
+## 🤖 Provider Gemini (Google) — web search + JSON
+
+**Provider IA selecionável:** `VITE_AI_PROVIDER=groq` (default) **ou `gemini`** (app); backend GMIA `AI_PROVIDER=groq|gemini`. 
+
+**Gemini** `geminiClient.js` `invokeLLM` (drop-in `InvokeLLM`):
+- `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`, header **`X-goog-api-key`**, `systemInstruction`, `contents`, `temperature`, `maxOutputTokens`. 
+- **Web search REAL:** `add_context_from_internet=true` → `tools:[{google_search:{}}]` (**Gemini SIM tem grounding**, diferente de Groq grátis!). 
+- **JSON estruturado:** `response_json_schema`→`generationConfig.responseMimeType="application/json"`+`responseSchema`. 
+- ⚠️ **`google_search` + JSON estruturado NÃO combinam numa chamada → 2 passos.** 
+- **`model` Base44/Groq ignorado** → `VITE_GEMINI_MODEL`/`GEMINI_MODEL` (`gemini-2.5-flash`, `gemini-flash-latest`, `gemini-2.5-pro`). 
+- **failed_generation** retry; **não inventa**. 
+
+**🔒 SEGURANÇA — chave NUNCA no frontend em produção.** `X-goog-api-key` **não** vai no browser. Use **`VITE_GEMINI_PROXY_URL`** (proxy server-side) + backend **`GEMINI_API_KEY`**. **Não use `VITE_GEMINI_API_KEY` em produção** (SPA expõe). `VITE_GEMINI_API_KEY` só dev. `VITE_*` rebuild. 
+
+**🔑 Chave GRÁTIS:** https://aistudio.google.com/apikey · env `GEMINI_API_KEY` (backend) / `VITE_GEMINI_API_KEY` (dev app). **`Groq` permanece default; nada removido.** `npm test`+build OK.

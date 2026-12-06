@@ -48,6 +48,15 @@ services:
         sync: false                   # URL do groq-proxy (Render service)
       - key: VITE_GROQ_MODEL
         value: llama-3.3-70b-versatile
+      # Provider IA app: groq | gemini
+      - key: VITE_AI_PROVIDER
+        value: groq
+      - key: VITE_GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: VITE_GEMINI_PROXY_URL
+        sync: false
+      - key: VITE_GEMINI_API_KEY
+        sync: false   # só DEV; prefira proxy; não produção
       # GLOBAL MARKET INTELLIGENCE AI — URL do backend economic-intelligence/
       - key: VITE_ECONOMIC_INTELLIGENCE_URL
         sync: false
@@ -166,3 +175,17 @@ services:
 #
 # Na app acima: VITE_ECONOMIC_INTELLIGENCE_URL=https://impacto-pro-economic-intelligence.onrender.com
 # ────────────────────────────────────────────────────────────
+
+# GEMINI-PROXY (opcional; server-side; GEMINI_API_KEY fora do browser)
+# services:
+#   - type: web
+#     name: impacto-pro-gemini-proxy
+#     runtime: node
+#     rootDir: gemini-proxy
+#     buildCommand: npm install
+#     startCommand: npm start
+#     healthCheckPath: /health
+#     envVars:
+#       - { key: GEMINI_API_KEY, sync: false }
+#       - { key: CORS_ORIGIN, value: https://SEU-APP.onrender.com }
+# na app: VITE_AI_PROVIDER=gemini + VITE_GEMINI_PROXY_URL=https://SEU-GEMINI-PROXY.onrender.com

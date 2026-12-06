@@ -34,15 +34,36 @@ export default function MarketOpenRadar() {
     setLoadingId(market.id);
     setErrors((prev) => ({ ...prev, [market.id]: '' }));
     try {
+      // Contexto REAL do backend Global Market Intelligence AI (não inventar; sem web-search embutido).
+      const api = String(import.meta.env.VITE_ECONOMIC_INTELLIGENCE_URL ?? '').replace(/\/+$/, '');
+      const sameOrigin = api === '/' || api === '.' || api.toLowerCase() === 'same-origin';
+      const base = sameOrigin ? '' : api;
+      let realContext = 'não fornecido';
+      if (base || sameOrigin) {
+        try {
+          const [m, n] = await Promise.allSettled([
+            fetch(`${base}/api/markets?limit=80`).then((r) => r.json()),
+            fetch(`${base}/api/news?limit=20`).then((r) => r.json()),
+          ]);
+          const quotes = m.status === 'fulfilled' ? (m.value?.quotes || []) : [];
+          const news = n.status === 'fulfilled' ? (n.value?.news || []) : [];
+          realContext = JSON.stringify({
+            quotes: quotes.filter((q) => (q.symbol || '').toUpperCase() === String(market.symbol).toUpperCase() || q.name === market.name).slice(0, 5),
+            recent_news: news.slice(0, 8).map((x) => ({ title: x.title, source: x.source_name, published_at: x.published_at, country: x.country })),
+          }).slice(0, 4000);
+        } catch { /* sem contexto real */ }
+      }
       const response = await base44.integrations.Core.InvokeLLM({
-        model: 'gemini_3_8_flash',
-        add_context_from_internet: true,
+        model: 'llama-3.3-70b-versatile',
+        add_context_from_internet: false,
         prompt: `Analise a próxima abertura do mercado "${market.name}" (${market.region}, ${market.symbol}, abertura às ${String(
           market.utcHour
         ).padStart(2, '0')}:${String(market.utcMinute).padStart(
           2,
           '0'
-        )} UTC). Responda em português do Brasil com sinal CALL/PUT/NEUTRO, confiança (alta/média/baixa), sentimento do varejo, fluxo institucional, justificativa e níveis-chave.`,
+        )} UTC). Responda em português do Brasil com sinal CALL/PUT/NEUTRO, confiança (alta/média/baixa), sentimento do varejo, fluxo institucional, justificativa e níveis-chave.
+REGRAS DE HONESTIDADE: NÃO invente cotações, preços, suporte, resistência, notícias ou probabilidades. Use SOMENTE dados reais fornecidos em CONTEXTO. Sem dados reais: signal=NEUTRO, confidence=baixa, retail_sentiment="informação insuficiente", institutional_flow="informação insuficiente", key_levels="não aplicável — sem dados reais", rationale honesta. NÃO determine compra/venda só por notícia; sem confirmação de preço diga isso. Não é recomendação financeira.
+CONTEXTO REAL (se houver; não invente): ${realContext}`,
         response_json_schema: {
           type: 'object',
           properties: {

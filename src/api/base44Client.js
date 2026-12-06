@@ -1,6 +1,7 @@
 import { createClient } from '@base44/sdk';
 // IA GRATUITA: agente de IA agora roda na GROQ, não no Base44.
 import { invokeLLM as groqInvokeLLM, hasGroq } from './groqClient.js';
+import { invokeLLM as geminiInvokeLLM } from './geminiClient.js';
 import { signalBotReply } from './signalBot.js';
 
 const APP_ID = import.meta.env?.VITE_BASE44_APP_ID;
@@ -231,7 +232,7 @@ function createLocalClient() {
     Core: {
       // Substituído por Groq (gratuito); ver `withGroqAI`.
       async InvokeLLM(options) {
-        return groqInvokeLLM(options);
+        return aiProvider() === 'gemini' ? geminiInvokeLLM(options) : groqInvokeLLM(options);
       },
     },
   };
@@ -265,6 +266,10 @@ const rawBase44 = APP_ID
  * Mantém o resto do cliente Base44 (entities/agents/auth) intacto.
  * Não muta o SDK: usa prototype chain + reatribuição protegida.
  */
+function aiProvider() {
+  try { return String(import.meta.env?.VITE_AI_PROVIDER || import.meta.env?.AI_PROVIDER || 'groq').toLowerCase(); } catch { return 'groq'; }
+}
+
 function withGroqAI(client) {
   try {
     const integrations = client.integrations || { Core: {} };
@@ -272,11 +277,11 @@ function withGroqAI(client) {
     const newIntegrations = Object.create(integrations);
     newIntegrations.Core = Object.create(Core);
     // InvokeLLM agora é Groq, com ou sem Base44 configurado.
-    newIntegrations.Core.InvokeLLM = (options) => groqInvokeLLM(options);
+    newIntegrations.Core.InvokeLLM = (options) => (aiProvider() === 'gemini' ? geminiInvokeLLM(options) : groqInvokeLLM(options));
     client.integrations = newIntegrations;
   } catch {
     // Se o SDK bloquear reatribuição, seta direto no Core.
-    try { client.integrations.Core.InvokeLLM = (options) => groqInvokeLLM(options); } catch { /* ignore */ }
+    try { client.integrations.Core.InvokeLLM = (options) => (aiProvider() === 'gemini' ? geminiInvokeLLM(options) : groqInvokeLLM(options)); } catch { /* ignore */ }
   }
   return client;
 }
@@ -291,6 +296,12 @@ export function formatAIErrorMessage(err) {
   const status = err?.status || err?.response?.status;
   const provider = err?.provider || '';
 
+  // ── Gemini ─────────────────────────────────────────────
+  if (provider === 'gemini' || /gemini|X-goog|googleapis/i.test(msg)) {
+    if (status === 401 || status === 403 || /api key not valid|API_KEY_INVALID|permission/i.test(msg)) return 'Chave Gemini inválida/ausente. Verifique GEMINI_API_KEY (backend/proxy).';
+    if (status === 429 || /rate.?limit|quota|RESOURCE_EXHAUSTED/i.test(msg)) return 'Limite gratuito da Gemini atingido (quota). Aguarde.';
+    return msg || 'Erro na IA Gemini.';
+  }
   // ── Groq (IA gratuita) ──────────────────────────────────
   const isGroq = provider === 'groq' || /groq|VITE_GROQ|console\.groq/i.test(msg);
   if (isGroq && (status === 401 || status === 403 || /invalid api key|unauthorized|forbidden/i.test(msg))) {

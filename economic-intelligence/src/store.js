@@ -94,7 +94,12 @@ export function cacheGet(key) {
   try { return JSON.parse(row.value); } catch { return row.value; }
 }
 export function cacheSet(key, value, ttlMs = 60000) {
-  upsert('cache', key, { value: JSON.stringify(value), expires_at: new Date(Date.now() + ttlMs).toISOString() });
+  // tabela `cache` usa coluna `key`, não `id`. Upsert manual correto.
+  run(
+    `INSERT INTO cache (key, value, expires_at) VALUES (?,?,?)
+     ON CONFLICT(key) DO UPDATE SET value=excluded.value, expires_at=excluded.expires_at`,
+    [key, JSON.stringify(value), new Date(Date.now() + ttlMs).toISOString()]
+  );
 }
 
 export function logRun(source, startedAt, { ok, count = 0, error = null }) {

@@ -258,7 +258,7 @@ Cada fonte = conector independente (`auth`, `fetch`, `normalize`, `testIntegrati
 - **`GET /api/markets/instruments`.**
 
 ### IA (Gemini gratuito, **chave no backend** `GEMINI_API_KEY`, não frontend)
-Lê notícias **coletadas**; **não inventa**; informa indisponível; separa **fatos confirmados × expectativas × hipóteses**; classifica **IMPACTO MUITO ALTO/ALTO/MODERADO/BAIXO**; ativos afetados + motivo; identifica **decisões BC**, **mudanças expectativas de juros**, **divergências**, **volatilidade**; **cruza** moedas/índices/juros/commodities; **não dá compra/venda só pela notícia** (confirma reação de preços/juros); **não mostra probabilidade sem histórico estatístico validado**; **relatórios automáticos** (`/api/report`); distingue **publicação × coleta**; mostra fonte/link. Sem `GROQ_API_KEY` → `unprocessed`, nada inferido.
+Lê notícias **coletadas**; **não inventa**; informa indisponível; separa **fatos confirmados × expectativas × hipóteses**; classifica **IMPACTO MUITO ALTO/ALTO/MODERADO/BAIXO**; ativos afetados + motivo; identifica **decisões BC**, **mudanças expectativas de juros**, **divergências**, **volatilidade**; **cruza** moedas/índices/juros/commodities; **não dá compra/venda só pela notícia** (confirma reação de preços/juros); **não mostra probabilidade sem histórico estatístico validado**; **relatórios automáticos** (`/api/report`); distingue **publicação × coleta**; mostra fonte/link. Sem `GEMINI_API_KEY` → `unprocessed`, nada inferido.
 
 ### Alertas (`/api/alerts`, `/api/alerts/preferences`, SSE `/events`)
 Banco central, notícia alto impacto, indicador divulgado, expectativa de juros inesperada, divergência entre ativos correlacionados, risco de volatilidade. **Dedupe** (não duplica). **Filtros por país, moeda, ativo, importância** (+ tipo; `min_severity`).
@@ -269,7 +269,7 @@ Banco central, notícia alto impacto, indicador divulgado, expectativa de juros 
 ### Diagnóstico / qualidade
 `GET /api/diagnostics`, `POST /api/sources/:id/test`, `POST /api/sources/test-all`, `GET /api/runs`. **`connected` só após dados reais e coleta normalizada persistida.** `unavailable`, `needs_credentials`, `unlicensed`, `error`, `untested`. Logs de execução. Segredos só `env`, **nunca** retornados. Execute `npm test` e `npm run build` antes de publicar. 
 
-> **Realidade honesta:** sem credenciais/licença (`FRED_API_KEY`, Finnhub, Twelve Data, Alpha Vantage, Trading Economics, Benzinga, WTO, feeds Reuters/Bloomberg/FT/…) essas fontes ficam `needs_credentials`/`unlicensed`. Sem `GROQ_API_KEY` backend, IA `unprocessed`. Fontes oficiais **gratuitas sem chave** já funcionam (verificado). **WebSocket opcional**; usa **SSE**. Não garante 100% tempo real onde a fonte não oferece.
+> **Realidade honesta:** sem credenciais/licença (`FRED_API_KEY`, Finnhub, Twelve Data, Alpha Vantage, Trading Economics, Benzinga, WTO, feeds Reuters/Bloomberg/FT/…) essas fontes ficam `needs_credentials`/`unlicensed`. Sem `GEMINI_API_KEY` no backend, IA `unprocessed`. Fontes oficiais **gratuitas sem chave** já funcionam (verificado). **WebSocket opcional**; usa **SSE**. Não garante 100% tempo real onde a fonte não oferece.
 
 ---
 
@@ -278,4 +278,4 @@ Banco central, notícia alto impacto, indicador divulgado, expectativa de juros 
 A implementação anterior do Gemini foi consolidada na seção [Provedor de IA: Gemini gratuito](#-provedor-de-ia-gemini-gratuito-padrão). O modelo padrão atual é `gemini-3.8-flash`; o proxy mantém a chave fora do navegador.
 
 
-**🔑 Chave GRÁTIS:** https://aistudio.google.com/apikey · env `GEMINI_API_KEY` (backend) / `VITE_GEMINI_API_KEY` (dev app). **`Groq` permanece default; nada removido.** `npm test`+build OK.
+**🔑 Chave GRÁTIS:** https://aistudio.google.com/apikey · env `GEMINI_API_KEY` (backend) / `VITE_GEMINI_API_KEY` (dev app). **Gemini é o provedor padrão.** A Groq permanece como alternativa opcional.

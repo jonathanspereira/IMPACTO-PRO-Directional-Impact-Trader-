@@ -39,11 +39,10 @@ services:
         sync: false                   # Render pede o valor no dashboard; não versionar.
       - key: VITE_BASE44_SERVER_URL
         sync: false
-      # ── IA GRATUITA: GROQ (substitui Base44 InvokeLLM + signal_bot) ──
+      # ── IA: Gemini gratuito (padrão) — Groq fica como fallback opcional ──
       # Chave grátis em https://console.groq.com/keys.
       # ⚠️ App é estática: VITE_* vai no bundle público.
-      # RECOMENDADO em produção: proxy server-side (serviço abaixo) +
-      # VITE_GROQ_PROXY_URL, e NÃO defina VITE_GROQ_API_KEY aqui.
+      # Gemini usa proxy server-side: VITE_GEMINI_PROXY_URL; não defina chaves VITE_* no frontend.
       - key: VITE_GROQ_PROXY_URL
         sync: false                   # URL do groq-proxy (Render service)
       - key: VITE_GROQ_MODEL
@@ -161,10 +160,12 @@ services:
 #         value: /var/data/economic-intelligence.db
 #       - key: EI_POLL_INTERVAL_MS
 #         value: "120000"
-#       - key: GROQ_API_KEY          # LLM backend; NUNCA no frontend
+#       - key: AI_PROVIDER
+#         value: gemini
+#       - key: GEMINI_API_KEY          # LLM backend; NUNCA no frontend
 #         sync: false
-#       - key: GROQ_MODEL
-#         value: llama-3.3-70b-versatile
+#       - key: GEMINI_MODEL
+#         value: gemini-3.8-flash
 #       - key: EI_CORS_ORIGIN
 #         value: https://impacto-pro.onrender.com
 #       # chaves de provedores (sync:false; ver GET /api/sources missing_env):

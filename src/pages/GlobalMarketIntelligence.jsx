@@ -44,6 +44,9 @@ export default function GlobalMarketIntelligence() {
   const [analyses, setAnalyses] = useState([]);
   const [decisions, setDecisions] = useState([]);
   const [instruments, setInstruments] = useState(null);
+  const [marketQuotes, setMarketQuotes] = useState([]);
+  const [indicatorRows, setIndicatorRows] = useState([]);
+  const [economicEvents, setEconomicEvents] = useState([]);
   const [sources, setSources] = useState([]);
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
@@ -52,9 +55,10 @@ export default function GlobalMarketIntelligence() {
     if (!CONFIGURED) { setErr('VITE_ECONOMIC_INTELLIGENCE_URL não configurada — backend Global Market Intelligence AI não conectado. (Use URL externa OU "/" para same-origin all-in-one.)'); return; }
     setLoading(true); setErr('');
     try {
-      const [d, n, a, an, cb, ins, s] = await Promise.allSettled([
+      const [d, n, a, an, cb, ins, s, mq, ir, ev] = await Promise.allSettled([
         api('/api/diagnostics'), api('/api/news?limit=100'), api('/api/alerts?limit=50'),
         api('/api/analyses?limit=50'), api('/api/central-bank?limit=50'), api('/api/markets/instruments'), api('/api/sources'),
+        api('/api/markets?limit=100'), api('/api/indicators?limit=100'), api('/api/events-economic?limit=100'),
       ]);
       if (d.status === 'fulfilled') { setDiag(d.value); setSources(d.value.sources || []); }
       if (n.status === 'fulfilled') setNews(n.value.news || []);
@@ -63,6 +67,9 @@ export default function GlobalMarketIntelligence() {
       if (cb.status === 'fulfilled') setDecisions(cb.value.decisions || []);
       if (ins.status === 'fulfilled') setInstruments(ins.value);
       if (s.status === 'fulfilled' && sources.length === 0) setSources(s.value.sources || []);
+      if (mq.status === 'fulfilled') setMarketQuotes(mq.value.quotes || []);
+      if (ir.status === 'fulfilled') setIndicatorRows(ir.value.indicators || []);
+      if (ev.status === 'fulfilled') setEconomicEvents(ev.value.events || []);
     } catch (e) { setErr(e.message); } finally { setLoading(false); }
   };
 
@@ -136,10 +143,14 @@ export default function GlobalMarketIntelligence() {
           </CardContent></Card>)}
 
       {area === 'central' && <ListCard title="Bancos Centrais" items={decisions} render={(d) => `${d.bank}: ${d.decision}`} empty="Nenhuma decisão coletada." />}
-      {area === 'indicators' && <ListCard title="Indicadores Econômicos" items={[]} empty="Indicadores preenchidos por conectores (FRED/BCB/…)." />}
+      {area === 'indicators' && <ListCard title="Indicadores Econômicos (dados coletados)" items={indicatorRows} render={(i) => `${i.indicator || 'Indicador'} · ${i.country || '—'} · atual: ${i.actual ?? '—'} · anterior: ${i.previous ?? '—'} · período: ${i.reference_period || '—'} · fonte: ${i.source_name || i.source || '—'}`} empty="Nenhum indicador coletado. Configure uma fonte compatível; o painel não preenche valores fictícios." />}
+      {area === 'indicators' && <ListCard title="Calendário Econômico Coletado" items={economicEvents} render={(e) => `${e.title} · ${e.country || '—'} · ${e.event_time || 'horário não informado'} · anterior ${e.previous ?? '—'} · previsão ${e.forecast ?? '—'} · divulgado ${e.actual ?? '—'}`} empty="Nenhum evento econômico coletado." />}
       {(area === 'stocks' || area === 'forex' || area === 'rates' || area === 'commodities') && (
         <Card><CardHeader><CardTitle>Monitoramento</CardTitle><CardDescription>Instrumentos monitorados; preços reais só com provedor conectado (sem cotações inventadas).</CardDescription></CardHeader>
-          <CardContent className="text-xs text-slate-400"><pre className="max-h-80 overflow-auto">{JSON.stringify(instruments?.instruments || instruments || {}, null, 1)}</pre></CardContent></Card>)}
+          <CardContent className="space-y-2 text-xs">
+            {marketQuotes.length === 0 ? <p className="text-slate-400">Nenhuma cotação real coletada. Os instrumentos abaixo são apenas a lista de monitoramento, não preços atuais.</p> : marketQuotes.map((q) => <div key={q.id} className="flex flex-wrap justify-between gap-2 rounded border border-slate-800/70 px-2 py-2"><span className="font-semibold text-slate-100">{q.symbol}</span><span className="text-cyan-300">{q.price}</span><span className="text-slate-500">{q.source} · {q.as_of ? new Date(q.as_of).toLocaleString('pt-BR') : 'horário não informado'} · {q.validation_status}</span></div>)}
+            <details><summary className="cursor-pointer text-slate-400">Instrumentos monitorados (sem cotação)</summary><pre className="max-h-80 overflow-auto">{JSON.stringify(instruments?.instruments || instruments || {}, null, 1)}</pre></details>
+          </CardContent></Card>)}
       {area === 'alerts' && <ListCard title="Alertas Inteligentes" items={alerts} render={(a) => `[${a.severity || ''}] ${a.title}`} empty="Sem alertas." />}
       {area === 'impact' && <ListCard title="Análise de Impacto pela IA" items={analyses} render={(a) => `${a.impact || ''} ${a.summary || ''}`} empty="Sem análises (LLM/notícias)." />}
       {area === 'history' && <ListCard title="Histórico Econômico" items={news} render={(n) => n.title} empty="Sem histórico." />}

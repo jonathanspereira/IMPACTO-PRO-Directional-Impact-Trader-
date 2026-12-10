@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  Bell,
-  BellOff,
   CheckCircle2,
   ChevronDown,
   Loader2,
@@ -16,7 +14,6 @@ import {
   isNewsFilterBlocked,
 } from '@/utils/bollingerEngine';
 import { STRATEGY_ASSETS, STRATEGY_TIMEFRAMES } from '@/utils/constants';
-import { playSignalSound } from '@/utils/soundAlert';
 import { formatSaoPaulo } from '@/utils/datePtBr';
 import { formatAssetPrice } from '@/utils/constants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -138,7 +135,6 @@ function CheckRow({ ok, label }) {
 export default function BollingerStrategy() {
   const [pair, setPair] = useState('EURUSD');
   const [timeframe, setTimeframe] = useState('5m');
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const [loading, setLoading] = useState(false);
   const [liveError, setLiveError] = useState('');
   const [analysis, setAnalysis] = useState(null);
@@ -175,7 +171,7 @@ export default function BollingerStrategy() {
     setLiveError('Dados de mercado ao vivo não estão configurados para este ativo. A IA não é uma fonte verificável de candles; exibindo apenas simulação até conectar um provedor de mercado com timestamps e preços auditáveis.');
   };
 
-  const { latestSignal, signals = [], stats, checklist, candles = [], indicators = {}, isLive } = analysis || {};
+  const { latestSignal, signals = [], stats, checklist, candles = [], indicators = {} } = analysis || {};
   const asset = STRATEGY_ASSETS.find((a) => a.symbol === pair) || STRATEGY_ASSETS[0];
   const isBuy = latestSignal?.direction === 'buy';
 
@@ -198,14 +194,6 @@ export default function BollingerStrategy() {
             <span className="text-xs font-semibold text-slate-300" title="Resultado calculado sobre candles sintéticos; não representa desempenho real">
               Simulado · {stats?.winRate ?? 0}% · {stats?.wins ?? 0}W/{stats?.losses ?? 0}L
             </span>
-            <button
-              type="button"
-              title={soundEnabled ? 'Silenciar alertas sonoros' : 'Ativar alertas sonoros'}
-              onClick={() => setSoundEnabled((v) => !v)}
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
-            >
-              {soundEnabled ? <Bell className="h-4 w-4 text-cyan-400" /> : <BellOff className="h-4 w-4" />}
-            </button>
             <Button
               size="sm"
               variant="secondary"

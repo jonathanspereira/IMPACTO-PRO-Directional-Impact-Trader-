@@ -43,10 +43,6 @@ services:
       # Chave grátis em https://console.groq.com/keys.
       # ⚠️ App é estática: VITE_* vai no bundle público.
       # Gemini usa proxy server-side: VITE_GEMINI_PROXY_URL; não defina chaves VITE_* no frontend.
-      - key: VITE_GROQ_PROXY_URL
-        sync: false                   # URL do groq-proxy (Render service)
-      - key: VITE_GROQ_MODEL
-        value: openai/gpt-oss-120b
       # Provider IA app: groq | gemini
       - key: VITE_AI_PROVIDER
         value: gemini

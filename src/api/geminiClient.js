@@ -65,7 +65,7 @@ async function generate(contents, { systemInstruction, tools, generationConfig, 
 
 /** Chat genérico usado pelo agente signal_bot quando Gemini é o provedor ativo. */
 export async function geminiChat(messages = [], opts = {}) {
-  const systemInstruction = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\\n');
+  const systemInstruction = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
   const contents = messages.filter((m) => m.role !== 'system').map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: String(m.content || '') }],

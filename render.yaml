@@ -175,7 +175,6 @@ services:
 # Na app acima: VITE_ECONOMIC_INTELLIGENCE_URL=https://impacto-pro-economic-intelligence.onrender.com
 # ────────────────────────────────────────────────────────────
 
-services:
   - type: web
     name: impacto-pro-gemini-proxy
     runtime: node

@@ -47,16 +47,15 @@ services:
       - key: VITE_GROQ_PROXY_URL
         sync: false                   # URL do groq-proxy (Render service)
       - key: VITE_GROQ_MODEL
-        value: llama-3.3-70b-versatile
+        value: openai/gpt-oss-120b
       # Provider IA app: groq | gemini
       - key: VITE_AI_PROVIDER
-        value: groq
+        value: gemini
       - key: VITE_GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.8-flash
       - key: VITE_GEMINI_PROXY_URL
         sync: false
-      - key: VITE_GEMINI_API_KEY
-        sync: false   # só DEV; prefira proxy; não produção
+      # Não configure VITE_GEMINI_API_KEY: a chave deve ficar exclusivamente no proxy.
       # GLOBAL MARKET INTELLIGENCE AI — URL do backend economic-intelligence/
       - key: VITE_ECONOMIC_INTELLIGENCE_URL
         sync: false
@@ -176,16 +175,23 @@ services:
 # Na app acima: VITE_ECONOMIC_INTELLIGENCE_URL=https://impacto-pro-economic-intelligence.onrender.com
 # ────────────────────────────────────────────────────────────
 
-# GEMINI-PROXY (opcional; server-side; GEMINI_API_KEY fora do browser)
-# services:
-#   - type: web
-#     name: impacto-pro-gemini-proxy
-#     runtime: node
-#     rootDir: gemini-proxy
-#     buildCommand: npm install
-#     startCommand: npm start
-#     healthCheckPath: /health
-#     envVars:
-#       - { key: GEMINI_API_KEY, sync: false }
-#       - { key: CORS_ORIGIN, value: https://SEU-APP.onrender.com }
-# na app: VITE_AI_PROVIDER=gemini + VITE_GEMINI_PROXY_URL=https://SEU-GEMINI-PROXY.onrender.com
+services:
+  - type: web
+    name: impacto-pro-gemini-proxy
+    runtime: node
+    branch: main
+    rootDir: gemini-proxy
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: CORS_ORIGIN
+        value: https://impacto-pro.onrender.com
+
+# No Static Site impacto-pro: defina VITE_GEMINI_PROXY_URL com a URL do serviço acima.
+# O proxy força GEMINI_MODEL no servidor e limita chamadas por IP.

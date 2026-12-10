@@ -118,7 +118,7 @@ export default function GlobalMarketIntelligence() {
               <Badge variant="neutral">licenciado {diag?.counts?.unlicensed ?? '—'}</Badge>
               <Badge variant="neutral">notícias {diag?.counts?.news ?? 0}</Badge>
               <Badge variant="neutral">alertas {diag?.counts?.alerts ?? 0}</Badge>
-              <Badge variant={diag?.llm_groq ? 'success' : 'neutral'}>LLM Groq {diag?.llm_groq ? 'on' : 'off'}</Badge>
+              <Badge variant={diag?.llm_ready ? 'success' : 'neutral'}>LLM {diag?.llm_provider || '—'} {diag?.llm_ready ? 'on' : 'off'}</Badge>
             </div>
             {!CONFIGURED && <p className="text-amber-300">Backend não conectado: defina <code>VITE_ECONOMIC_INTELLIGENCE_URL</code> ou <code>/</code> (same-origin).</p>}
           </CardContent></Card>)}

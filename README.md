@@ -232,7 +232,7 @@ O **agente de IA do Base44** foi substituído pela **Groq** (provedor **gratuito
 cd groq-proxy && GROQ_API_KEY=gsk_xxx PORT=10000 npm start
 # app:
 VITE_GROQ_PROXY_URL=https://seu-proxy.onrender.com   # SEM VITE_GROQ_API_KEY no browser
-VITE_GROQ_MODEL=llama-3.3-70b-versatile
+VITE_GROQ_MODEL=openai/gpt-oss-120b
 ```
 Render: veja `groq-proxy/README.md` e o bloco comentado `GROQ PROXY` em `render.yaml`; `CORS_ORIGIN` = domínio da app.
 
@@ -244,7 +244,7 @@ VITE_GROQ_MODEL=llama-3.3-70b-versatile
 Em SPA estática, `VITE_GROQ_API_KEY` vai no JS público — qualquer um pode usar sua chave (rate-limit). **Prefira o proxy.**
 
 ### Modelos Groq (free)
-`llama-3.3-70b-versatile` (padrão), `llama-3.1-8b-instant`, `gemma2-9b-it`, `mixtral-8x7b-32768`. Ver https://console.groq.com/docs/models. Free tier tem **rate limits** (HTTP 429).
+`llama-3.3-70b-versatile` (padrão), `openai/gpt-oss-20b`, `gemma2-9b-it`, `mixtral-8x7b-32768`. Ver https://console.groq.com/docs/models. Free tier tem **rate limits** (HTTP 429).
 
 ### Limitações honestas vs Base44
 - **Sem web search embutido.** `add_context_from_internet: true` é **no-op**; o modelo é instruído a **não inventar** notícias/cotações. Recursos que pediam "manchetes recentes" (ex.: `LiveMarketNews`) **não** têm fonte real-time sem provedor de notícias/web-search adicional.

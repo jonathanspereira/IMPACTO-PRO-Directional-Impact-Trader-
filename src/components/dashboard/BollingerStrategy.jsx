@@ -10,7 +10,6 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { base44, formatAIErrorMessage } from '@/api/base44Client';
 import {
   analyzeBollingerStrategy,
   generateSimulatedCandles,
@@ -18,7 +17,6 @@ import {
 } from '@/utils/bollingerEngine';
 import { STRATEGY_ASSETS, STRATEGY_TIMEFRAMES } from '@/utils/constants';
 import { playSignalSound } from '@/utils/soundAlert';
-import { persistSignalAlert } from '@/utils/signalAlert';
 import { formatSaoPaulo } from '@/utils/datePtBr';
 import { formatAssetPrice } from '@/utils/constants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -169,55 +167,12 @@ export default function BollingerStrategy() {
     const candles = generateSimulatedCandles(pair, timeframe, new Date());
     const res = runAnalysis(candles, false);
 
-    // Dispara sinal novo se diferente do último
-    if (res.latestSignal && res.latestSignal.id !== prevSignalId.current) {
-      prevSignalId.current = res.latestSignal.id;
-      if (soundEnabled) playSignalSound(res.latestSignal.direction);
-      persistSignalAlert(res.latestSignal).catch(() => {});
-    }
-  }, [pair, timeframe, runAnalysis, soundEnabled]);
+    // A simulação serve apenas para demonstrar o motor; nunca gera alertas ou histórico operacional.
+    prevSignalId.current = null;
+  }, [pair, timeframe, runAnalysis]);
 
-  const handleRefreshLive = async () => {
-    setLoading(true);
-    setLiveError('');
-    try {
-      const asset = STRATEGY_ASSETS.find((a) => a.symbol === pair);
-      const tf = STRATEGY_TIMEFRAMES.find((t) => t.value === timeframe);
-      const prompt = `Busque 80 velas OHLC reais e atuais do ativo ${asset?.tvSymbol || pair} no timeframe ${tf?.label || timeframe}. Responda com JSON válido: array de 80 objetos {time, open, high, low, close} ordenado do mais antigo ao mais recente. time em ISO 8601. Valores numéricos sem aspas.`;
-      const response = await base44.integrations.Core.InvokeLLM({
-        model: 'gemini_3_8_flash',
-        add_context_from_internet: true,
-        prompt,
-        response_json_schema: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              time: { type: 'string' },
-              open: { type: 'number' },
-              high: { type: 'number' },
-              low: { type: 'number' },
-              close: { type: 'number' },
-            },
-            required: ['time', 'open', 'high', 'low', 'close'],
-          },
-        },
-      });
-      const candles = Array.isArray(response) ? response : [];
-      if (candles.length < 25) {
-        throw new Error('Dados insuficientes recebidos da IA (mín. 25 velas). Tente novamente.');
-      }
-      const res = runAnalysis(candles, true);
-      if (res.latestSignal && res.latestSignal.id !== prevSignalId.current) {
-        prevSignalId.current = res.latestSignal.id;
-        if (soundEnabled) playSignalSound(res.latestSignal.direction);
-        persistSignalAlert(res.latestSignal).catch(() => {});
-      }
-    } catch (err) {
-      setLiveError(formatAIErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
+  const handleRefreshLive = () => {
+    setLiveError('Dados de mercado ao vivo não estão configurados para este ativo. A IA não é uma fonte verificável de candles; exibindo apenas simulação até conectar um provedor de mercado com timestamps e preços auditáveis.');
   };
 
   const { latestSignal, signals = [], stats, checklist, candles = [], indicators = {}, isLive } = analysis || {};
@@ -231,8 +186,7 @@ export default function BollingerStrategy() {
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-violet-500 shadow shadow-violet-500/60" />
             <CardTitle>BB + MA14 · Tempo Real</CardTitle>
-            {isLive && <Badge variant="success">Dados ao vivo</Badge>}
-            {!isLive && <Badge variant="neutral">Simulação</Badge>}
+            <Badge variant="neutral">Simulação · candles sintéticos</Badge>
             {isNewsBlocked && (
               <Badge variant="warning" className="animate-pulse">
                 ⚠️ Janela de notícias — Sinais pausados
@@ -241,8 +195,8 @@ export default function BollingerStrategy() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-slate-300">
-              {stats?.winRate ?? 0}% · {stats?.wins ?? 0}W/{stats?.losses ?? 0}L
+            <span className="text-xs font-semibold text-slate-300" title="Resultado calculado sobre candles sintéticos; não representa desempenho real">
+              Simulado · {stats?.winRate ?? 0}% · {stats?.wins ?? 0}W/{stats?.losses ?? 0}L
             </span>
             <button
               type="button"
@@ -257,7 +211,7 @@ export default function BollingerStrategy() {
               variant="secondary"
               onClick={handleRefreshLive}
               disabled={loading}
-              title="Buscar 80 velas reais via IA (consome 1 crédito)"
+              title="Fonte de candles reais ainda não configurada"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
               Atualizar
@@ -293,6 +247,8 @@ export default function BollingerStrategy() {
           </div>
         )}
 
+        {checklist?.dataError && <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-200">Qualidade dos dados: {checklist.dataError}</div>}
+
         {/* Cartão do sinal atual */}
         {latestSignal ? (
           <div
@@ -318,7 +274,7 @@ export default function BollingerStrategy() {
                     <span className={cn('text-lg font-black', isBuy ? 'text-emerald-300' : 'text-rose-300')}>
                       {isBuy ? 'COMPRA 🟢' : 'VENDA 🔴'}
                     </span>
-                    <Badge variant={isBuy ? 'success' : 'danger'}>{latestSignal.confidence}%</Badge>
+                    <Badge variant={isBuy ? 'success' : 'danger'}>Sinal técnico</Badge>
                     <Badge
                       variant={
                         latestSignal.result === 'win'
@@ -349,7 +305,7 @@ export default function BollingerStrategy() {
                 { label: 'BB Upper', value: formatAssetPrice(latestSignal.upperBand, pair), cls: 'text-violet-300' },
                 { label: 'BB Lower', value: formatAssetPrice(latestSignal.lowerBand, pair), cls: 'text-violet-300' },
                 { label: 'MA14', value: formatAssetPrice(latestSignal.ma14, pair), cls: 'text-cyan-300' },
-                { label: 'TP / SL', value: '15 / 10 pips', cls: 'text-amber-300' },
+                { label: 'TP / SL', value: '15 / 10 ticks', cls: 'text-amber-300' },
               ].map((item) => (
                 <div key={item.label} className="rounded-lg border border-slate-800 bg-slate-950/50 p-2 text-center">
                   <span className="block text-[10px] text-slate-400">{item.label}</span>
@@ -420,7 +376,8 @@ export default function BollingerStrategy() {
             <p>3️⃣ <strong>Expansão:</strong> largura atual supera anterior em &gt;0,3%</p>
             <p>4️⃣ <strong>Padrão:</strong> 3 velas consecutivas + fechamento além da banda + MA14 na mesma direção (2 pontos)</p>
             <p>5️⃣ <strong>Filtro:</strong> sem sinais das 12h às 18h UTC (janela de notícias)</p>
-            <p>📊 <strong>Backtest:</strong> TP 15 pips · SL 10 pips · até 5 velas seguintes</p>
+            <p>📊 <strong>Backtest demonstrativo:</strong> TP 15 ticks · SL 10 ticks do ativo · até 5 velas seguintes. Não inclui spread, slippage ou custos.</p>
+            <p>⚠️ <strong>Limitação:</strong> candles sintéticos não medem desempenho real; não há probabilidade de acerto validada.</p>
             <p>🔊 Som: 880 Hz (compra) · 440 Hz (venda) · 2 bipes</p>
           </div>
         )}

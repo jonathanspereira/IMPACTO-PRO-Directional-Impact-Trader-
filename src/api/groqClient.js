@@ -6,8 +6,7 @@
 //
 //   • API: https://api.groq.com/openai/v1/chat/completions
 //   • Chave gratuita: https://console.groq.com/keys
-//   • Modelos free (ex.): llama-3.3-70b-versatile (padrão),
-//     llama-3.1-8b-instant, gemma2-9b-it, mixtral-8x7b-32768.
+//   • Modelos free (ex.): openai/gpt-oss-120b (padrão).
 //
 // ┌─────────────────────────────────────────────────────────────┐
 // │ SEGURANÇA (app é SPA estática!)                              │
@@ -25,7 +24,7 @@
 const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 
 // Modelo padrão gratuito e robusto para JSON + português.
-export const GROQ_DEFAULT_MODEL = 'llama-3.3-70b-versatile';
+export const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b';
 // Modelos que suportam Browser Search (Groq built-in):
 export const GROQ_BROWSER_SEARCH_MODELS = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'openai/gpt-oss-safeguard-20b'];
 export const GROQ_BROWSER_SEARCH_DEFAULT_MODEL = 'openai/gpt-oss-120b';

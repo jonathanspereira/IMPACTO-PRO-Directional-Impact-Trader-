@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -134,7 +134,6 @@ export default function BollingerStrategy() {
   const [timeframe, setTimeframe] = useState('5m');
   const [analysis, setAnalysis] = useState(null);
   const [showRules, setShowRules] = useState(false);
-  const prevSignalId = useRef(null);
 
   const isNewsBlocked = isNewsFilterBlocked(new Date());
 
@@ -156,10 +155,8 @@ export default function BollingerStrategy() {
   // Carrega simulação inicial ou ao trocar par/timeframe
   useEffect(() => {
     const candles = generateSimulatedCandles(pair, timeframe, new Date());
-    const res = runAnalysis(candles, false);
-
+    runAnalysis(candles);
     // A simulação serve apenas para demonstrar o motor; nunca gera alertas ou histórico operacional.
-    prevSignalId.current = null;
   }, [pair, timeframe, runAnalysis]);
 
 

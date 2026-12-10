@@ -1,8 +1,8 @@
-// Motor de IA de inteligência econômica (Groq, gratuito). 
+// Motor de IA de inteligência econômica (Gemini gratuito por padrão). 
 // Lê notícias COLETADAS (não internet); separa fatos/expectativas/hipóteses;
 // classifica impacto; identifica ativos; NÃO dá buy/sell só por notícia;
 // NÃO inventa; informa insuficiência; só diz "probabilidade" com histórico validado.
-import { groqChat, hasGroq, parseJson } from './groq.js';
+import { llmChat, hasLLM, parseJson } from './groq.js';
 
 export const IMPACT_LEVELS = ['IMPACTO_MUITO_ALTO', 'IMPACTO_ALTO', 'IMPACTO_MODERADO', 'IMPACTO_BAIXO'];
 
@@ -27,7 +27,7 @@ export async function analyzeNews(item, { marketContext = null } = {}) {
     published_at: item.published_at || null,
     fetched_at: item.fetched_at || null,
   };
-  if (!hasGroq()) return { ...base, ai_status: 'unprocessed', note: 'LLM (GROQ_API_KEY) indisponível; nada inferido.' };
+  if (!hasLLM()) return { ...base, ai_status: 'unprocessed', note: 'LLM (GEMINI_API_KEY) indisponível; nada inferido.' };
 
   const prompt = `Analise esta notícia econômica. Responda JSON com:
 {"impact":"IMPACTO_MUITO_ALTO|IMPACTO_ALTO|IMPACTO_MODERADO|IMPACTO_BAIXO",
@@ -43,7 +43,7 @@ Resumo: ${item.summary || ''}
 CONTEXTO DE MERCADO (se houver; não invente): ${marketContext ? JSON.stringify(marketContext).slice(0, 1500) : 'não fornecido'}`;
 
   try {
-    const out = await groqChat([{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }], { jsonMode: true });
+    const out = await llmChat([{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }], { jsonMode: true });
     const parsed = parseJson(out) || {};
     return {
       ...base,
@@ -67,7 +67,7 @@ CONTEXTO DE MERCADO (se houver; não invente): ${marketContext ? JSON.stringify(
 
 /** Relatório automático de mercado a partir de notícias + dados REAIS já coletados. */
 export async function generateMarketReport({ news = [], indicators = [], quotes = [], decisions = [], since = null } = {}) {
-  if (!hasGroq()) return { ai_status: 'unprocessed', note: 'LLM indisponível', generated_at: new Date().toISOString() };
+  if (!hasLLM()) return { ai_status: 'unprocessed', note: 'LLM indisponível', generated_at: new Date().toISOString() };
   const prompt = `Gere um RELATÓRIO DE MERCADO objetivo em português. NÃO invente dados; use só o fornecido. Separe fatos, expectativas, hipóteses. Não dê recomendação de compra/venda baseada só em notícia. JSON:
 {"headline":"...","summary":"...","key_facts":["..."],"market_movers":["..."],"central_bank_watch":["..."],"risks":["..."],"sectors_pairs":["..."],"confirmation":"..."}
 NOTÍCIAS (${news.length}): ${JSON.stringify(news.slice(0, 40)).slice(0, 6000)}

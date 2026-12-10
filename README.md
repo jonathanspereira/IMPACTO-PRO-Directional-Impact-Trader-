@@ -249,7 +249,7 @@ Em SPA estática, `VITE_GROQ_API_KEY` vai no JS público — qualquer um pode us
 ### Limitações honestas vs Base44
 - **Sem web search embutido.** `add_context_from_internet: true` é **no-op**; o modelo é instruído a **não inventar** notícias/cotações. Recursos que pediam "manchetes recentes" (ex.: `LiveMarketNews`) **não** têm fonte real-time sem provedor de notícias/web-search adicional.
 - **`file_urls`** não suportado (sem visão Groq aqui).
-- **Dados de mercado reais** (velas ao vivo em `BollingerStrategy`, que antes usavam Base44 + internet) **não** são fornecidos pela Groq; o app tem **motor BB+MA14 determinístico local** (`src/utils`, `npm test`) como fonte de verdade para sinais. A IA é análise/formatação, **não recomendação financeira**.
+- **Dados de mercado reais** não são fornecidos pela Groq. O painel BB+MA14 permanece em **modo demonstração com candles sintéticos** até que um feed OHLC verificável seja conectado; IA não é fonte de cotação. A simulação não gera alertas operacionais nem é apresentada como dado ao vivo. A IA é análise/formatação, **não recomendação financeira**.
 - **Sem Telegram.** Sinais são gravados como `SignalAlert` (`src/utils/signalAlert.js` → `persistSignalAlert`); nenhuma entrega externa. Aba/página Telegram e `telegramNotifier` removidos.
 - Sem `VITE_GROQ_PROXY_URL`/`VITE_GROQ_API_KEY`, recursos de IA ficam indisponíveis; **app segue funcionando** com o motor local.
 
@@ -272,7 +272,7 @@ Cada fonte = conector independente (`auth`, `fetch`, `normalize`, `testIntegrati
 - **Notícias:** Reuters, Bloomberg, Financial Times, CNBC, MarketWatch, FXStreet, Investing.com → **licenciados**; requerem **API/feed autorizado** + credencial (`*_FEED_URL`/`*_API_KEY`). Sem credencial → `unlicensed`/`needs_credentials`, **nunca** marcados conectados.
 - **Bancos centrais:** FED, ECB, BOJ, BOE, PBOC, BOC, SNB, RBA, RBNZ, BCB → **feeds/APIs oficiais**. *(Verificado neste ambiente: FED, ECB, BOJ, BOE, BOC, RBA, BCB, BIS, FMI, Banco Mundial, OCDE retornam dados reais. PBOC/SNB/RBNZ `unavailable` por falta de feed público estável — não marcados conectados.)*
 - **Instituições:** BIS, FMI (IMF), Banco Mundial, OCDE (OECD), OMC (WTO; `WTO_API_KEY`).
-- **Dados/APIs:** Trading Economics, Finnhub, Twelve Data, Alpha Vantage, Benzinga, **FRED** → **chave via env** (segredos **nunca** no frontend; `sync:false` no Render). `connected` só após `testIntegration` confirmar **dados reais**.
+- **Dados/APIs:** FRED coleta séries macro (GDP, CPI, desemprego, Fed Funds, Treasury 10Y); Finnhub/Twelve Data/Alpha Vantage coletam cotações de amostra; Trading Economics coleta calendário; Benzinga coleta notícias. Exigem chave via env (segredos nunca no frontend). A tela mostra apenas registros coletados e seus timestamps; fontes que respondem sem registros normalizados não permanecem `connected`.
 
 ### Monitoramento
 - **Indicadores:** CPI/Inflação, PCE, PIB, NFP, desemprego, PMI industrial/serviços, varejo, decisões de juros, atas, discursos, pedidos seguro-desemprego, balança comercial, estoques petróleo, dívida pública, rendimentos. Campos: **anterior, previsão, divulgado, horário, país, fonte, impacto esperado**.
@@ -289,7 +289,7 @@ Banco central, notícia alto impacto, indicador divulgado, expectativa de juros 
 `news`, `indicators`, `central_bank_decisions`, `market_quotes`, `economic_events`, `analyses`, `alerts`, `alert_preferences`, `sources`, `collection_runs`, `cache`. Cada info: **fonte, timestamp (publicação + coleta), status de validação, id da atualização**. Cache. 
 
 ### Diagnóstico / qualidade
-`GET /api/diagnostics`, `POST /api/sources/:id/test`, `POST /api/sources/test-all`, `GET /api/runs`. **`connected` só com dados reais.** `unavailable`, `needs_credentials`, `unlicensed`, `error`, `untested`. Fonte atrasada `stale`. **Não marca conectada sem provar.** Logs de execução. Segredos só `env`, **nunca** retornados. `npm test` + `npm run build` verdes. 
+`GET /api/diagnostics`, `POST /api/sources/:id/test`, `POST /api/sources/test-all`, `GET /api/runs`. **`connected` só após dados reais e coleta normalizada persistida.** `unavailable`, `needs_credentials`, `unlicensed`, `error`, `untested`. Logs de execução. Segredos só `env`, **nunca** retornados. Execute `npm test` e `npm run build` antes de publicar. 
 
 > **Realidade honesta:** sem credenciais/licença (`FRED_API_KEY`, Finnhub, Twelve Data, Alpha Vantage, Trading Economics, Benzinga, WTO, feeds Reuters/Bloomberg/FT/…) essas fontes ficam `needs_credentials`/`unlicensed`. Sem `GROQ_API_KEY` backend, IA `unprocessed`. Fontes oficiais **gratuitas sem chave** já funcionam (verificado). **WebSocket opcional**; usa **SSE**. Não garante 100% tempo real onde a fonte não oferece.
 

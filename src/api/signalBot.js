@@ -9,10 +9,16 @@
 // ============================================================
 
 import { groqChat, hasGroq } from './groqClient.js';
+import { geminiChat, hasGemini } from './geminiClient.js';
 // signal_bot.jsonc é JSON puro com extensão .jsonc; carregar como texto.
 import signalBotRaw from '../../base44/agents/signal_bot.jsonc?raw';
 
 export const SIGNAL_BOT_AGENT_NAME = 'signal_bot';
+
+function useGemini() {
+  return String(import.meta.env?.VITE_AI_PROVIDER || 'gemini').toLowerCase() === 'gemini';
+}
+function hasConfiguredAI() { return useGemini() ? hasGemini() : hasGroq(); }
 
 function safeParse(raw, fallback = {}) {
   try { return JSON.parse(raw); } catch { return fallback; }
@@ -51,7 +57,7 @@ function normalizeHistory(history = []) {
 }
 
 /**
- * Gera a resposta do signal_bot via Groq.
+ * Gera a resposta do signal_bot via provedor configurado (Gemini por padrão).
  * @param {string} userMessage texto do usuário (pode ser /sinais, /ajuda, sinal…)
  * @param {object} opts
  *   - history: [{role,content}] conversa anterior
@@ -61,11 +67,10 @@ function normalizeHistory(history = []) {
 export async function signalBotReply(userMessage, opts = {}) {
   const { history = [], recentSignals = [], temperature = 0.4 } = opts;
 
-  if (!hasGroq()) {
-    throw new Error(
-      'signal_bot (Groq) não configurado: defina VITE_GROQ_PROXY_URL (recomendado) ou VITE_GROQ_API_KEY. ' +
-        'Chave gratuita em https://console.groq.com/keys'
-    );
+  if (!hasConfiguredAI()) {
+    throw new Error(useGemini()
+      ? 'signal_bot (Gemini) não configurado: defina VITE_GEMINI_PROXY_URL e GEMINI_API_KEY no proxy.'
+      : 'signal_bot (Groq) não configurado: defina VITE_GROQ_PROXY_URL ou VITE_GROQ_API_KEY.');
   }
 
   const text = String(userMessage || '').trim();
@@ -91,7 +96,7 @@ export async function signalBotReply(userMessage, opts = {}) {
     { role: 'user', content: text || 'Olá' },
   ];
 
-  return groqChat(messages, { temperature });
+  return useGemini() ? geminiChat(messages, { temperature }) : groqChat(messages, { temperature });
 }
 
 export default { signalBotReply, SIGNAL_BOT_AGENT_NAME, signalBotConfig };

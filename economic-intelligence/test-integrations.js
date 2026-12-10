@@ -1,13 +1,17 @@
 // Testa individualmente cada integração. NÃO marca 'connected' sem dados reais.
-import { testAllIntegrations } from './src/scheduler.js';
+import { testAllIntegrations, runSource } from './src/scheduler.js';
 
 const results = await testAllIntegrations();
 let connected = 0;
 for (const r of results) {
-  if (r.status === 'connected') connected++;
+  let collection = null;
+  if (r.status === 'connected') {
+    collection = await runSource(r.id);
+    if (collection.ok && collection.count > 0) connected++;
+  }
   // eslint-disable-next-line no-console
-  console.log(`${r.status === 'connected' ? '✅' : '⚠️'} ${r.id.padEnd(18)} ${r.status.padEnd(18)} ok=${r.ok} n=${r.sampleCount ?? 0} ${r.reason || r.error || ''}`);
+  console.log(`${collection?.count > 0 ? '✅' : '⚠️'} ${r.id.padEnd(18)} ${collection ? `collected=${collection.count} status=${collection.ok ? 'ok' : collection.code || 'error'}` : `status=${r.status}`} sample=${r.sampleCount ?? 0} ${r.reason || r.error || collection?.error || ''}`);
 }
 // eslint-disable-next-line no-console
-console.log(`\n${connected}/${results.length} fontes com dados reais confirmados.`);
+console.log(`\n${connected}/${results.length} fontes testadas e com registros normalizados persistidos.`);
 process.exit(0);

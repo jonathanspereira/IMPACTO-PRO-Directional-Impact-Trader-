@@ -2,7 +2,7 @@
 // Gemini API (Google) — provider de IA com WEB SEARCH + JSON.
 //   POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
 //   header X-goog-api-key (NUNCA no frontend em produção; use proxy/backend)
-//   web search grounding: tools:[{google_search:{}}]
+//   Google Search grounding: não disponível no nível gratuito do Gemini 3.8 Flash; não simular pesquisa.
 //   JSON: generationConfig.responseMimeType='application/json' + responseSchema
 // NOTA: google_search + responseMimeType JSON não combinam numa só chamada → 2 passos.
 // ============================================================

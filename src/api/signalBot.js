@@ -1,5 +1,5 @@
 // ============================================================
-// signal_bot — agente de IA do Impacto Pro, agora com GROQ (gratuito)
+// signal_bot — agente de IA do Impacto Pro, Gemini por padrão; Groq opcional
 // ------------------------------------------------------------
 // Substitui o agente Base44 `signal_bot`. Reaproveita as instruções
 // de `base44/agents/signal_bot.jsonc` como system prompt. Sem Telegram.

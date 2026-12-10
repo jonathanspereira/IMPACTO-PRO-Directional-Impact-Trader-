@@ -187,7 +187,7 @@ services:
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: CORS_ORIGIN
-        value: https://impacto-pro.onrender.com
+        sync: false                 # domínio público exato do frontend
 
 # No Static Site impacto-pro: defina VITE_GEMINI_PROXY_URL com a URL do serviço acima.
 # O proxy força GEMINI_MODEL no servidor e limita chamadas por IP.

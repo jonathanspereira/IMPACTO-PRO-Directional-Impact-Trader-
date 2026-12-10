@@ -18,6 +18,7 @@ export async function runSource(sourceId, { limit = 50 } = {}) {
     logRun(sourceId, startedAt, { ok: true, count: res.count });
     // 'connected' SÓ com dados reais recebidos nesta coleta.
     if (res.count > 0) { conn._status = 'connected'; conn._lastError = null; }
+    else if (conn._status === 'connected') { conn._status = 'unavailable'; conn._lastError = 'API respondeu, mas não retornou registros normalizados para persistência.'; }
     persistSource(conn);
     return { ok: true, count: res.count };
   } catch (err) {
@@ -43,6 +44,25 @@ export function ingest(sourceId, items) {
   let count = 0;
   const fetchedAt = new Date().toISOString();
   for (const raw of items) {
+    if (raw.type === 'indicator') {
+      const id = raw.id || `${sourceId}_${raw.indicator}_${raw.reference_period || raw.event_time || 'latest'}`;
+      upsert('indicators', id, { indicator: raw.indicator || raw.title || null, country: raw.country || null, currency: raw.currency || null, source: raw.source || sourceId, source_name: raw.source_name || null, previous: raw.previous ?? null, forecast: raw.forecast ?? null, actual: raw.actual ?? null, unit: raw.unit || null, reference_period: raw.reference_period || null, event_time: raw.event_time || null, impact_expected: raw.impact_expected || null, published_at: raw.published_at || null, fetched_at: raw.fetched_at || fetchedAt, last_update: fetchedAt, validation_status: raw.validation_status || 'unconfirmed', raw: JSON.stringify(raw) });
+      count++;
+      continue;
+    }
+    if (raw.type === 'market_quote') {
+      const price = Number(raw.price);
+      if (!Number.isFinite(price) || price <= 0 || !raw.symbol) continue;
+      upsert('market_quotes', raw.id || `${sourceId}_${raw.symbol}`, { symbol: raw.symbol, name: raw.name || raw.symbol, region: raw.region || null, country: raw.country || null, currency_pair: raw.currency_pair || null, price, change: Number.isFinite(Number(raw.change)) ? Number(raw.change) : null, change_pct: Number.isFinite(Number(raw.change_pct)) ? Number(raw.change_pct) : null, source: raw.source || sourceId, as_of: raw.as_of || null, fetched_at: fetchedAt, validation_status: raw.validation_status || 'unconfirmed' });
+      count++;
+      continue;
+    }
+    if (raw.type === 'economic_event') {
+      if (!raw.title) continue;
+      upsert('economic_events', raw.id || `${sourceId}_${raw.title}_${raw.event_time || ''}`, { title: raw.title, country: raw.country || null, currency: raw.currency || null, event_time: raw.event_time || null, impact_expected: raw.impact_expected || null, previous: raw.previous || null, forecast: raw.forecast || null, actual: raw.actual || null, source: raw.source || sourceId, fetched_at: fetchedAt });
+      count++;
+      continue;
+    }
     if (raw.type === 'news' || raw.type === 'central_bank_release') {
       const it = { ...raw, source: raw.source || sourceId, fetched_at: raw.fetched_at || fetchedAt };
       const id = newsId(it);

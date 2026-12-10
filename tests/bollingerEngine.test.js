@@ -107,3 +107,11 @@ test('backtest uses each instrument tick size rather than a universal forex pip'
   assert.ok(winResult.latestSignal);
   assert.ok(['win', 'loss', 'pending', 'not_configured'].includes(winResult.latestSignal.result));
 });
+
+test('does not evaluate the still-forming candle', () => {
+  const now = '2026-11-29T20:30:00Z';
+  const candles = generateSimulatedCandles('EURUSD', '5m', now);
+  const result = analyzeBollingerStrategy(candles, { pair: 'EURUSD', timeframe: '5m', referenceNow: now, filterLast3Hours: false });
+  assert.equal(result.candles.length, 79);
+  assert.ok(result.candles.at(-1).time < now);
+});

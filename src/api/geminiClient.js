@@ -9,7 +9,7 @@
 
 const ENV = (typeof import.meta !== 'undefined' && import.meta.env) || {};
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-export const GEMINI_DEFAULT_MODEL = 'gemini-2.5-flash';
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
 
 function key() { return (ENV.VITE_GEMINI_API_KEY || '').trim(); }
 function proxy() { return (ENV.VITE_GEMINI_PROXY_URL || '').trim().replace(/\/+$/, ''); }
@@ -63,6 +63,22 @@ async function generate(contents, { systemInstruction, tools, generationConfig, 
   return { text, raw: data, grounding: data?.candidates?.[0]?.groundingMetadata || null };
 }
 
+/** Chat genérico usado pelo agente signal_bot quando Gemini é o provedor ativo. */
+export async function geminiChat(messages = [], opts = {}) {
+  const systemInstruction = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\\n');
+  const contents = messages.filter((m) => m.role !== 'system').map((m) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: String(m.content || '') }],
+  }));
+  const generationConfig = {
+    temperature: typeof opts.temperature === 'number' ? opts.temperature : 0.3,
+    ...(opts.maxTokens ? { maxOutputTokens: opts.maxTokens } : {}),
+    ...(opts.jsonMode ? { responseMimeType: 'application/json' } : {}),
+  };
+  const out = await generate(contents, { systemInstruction, generationConfig, model: opts.model });
+  return out.text;
+}
+
 /**
  * Substituto drop-in de `base44.integrations.Core.InvokeLLM` (provider Gemini).
  */
@@ -71,20 +87,17 @@ export async function invokeLLM(options = {}) {
   if (!String(prompt).trim()) throw new Error('InvokeLLM: `prompt` é obrigatório.');
   if (!hasGemini()) throw new Error('Gemini não configurada: defina VITE_GEMINI_PROXY_URL (proxy) ou GEMINI_API_KEY/VITE_GEMINI_API_KEY (não no frontend em produção).');
 
+  if (add_context_from_internet) {
+    const e = new Error('Busca Google Search (grounding) não está disponível no nível gratuito do Gemini 3.8 Flash. Esta análise não foi executada sem pesquisa.');
+    e.provider = 'gemini'; e.code = 'grounding_unavailable'; throw e;
+  }
+
   let systemInstruction = system || 'Você é um analista de inteligência financeira e econômica internacional. Português do Brasil. NUNCA invente dados/notícias/cotações; se não souber, diga. Não é recomendação financeira.';
   const userContent = String(prompt) + (file_urls ? '\n(arquivos não suportados nesta integração)' : '');
 
-  // Passo 1: web search (se pedido). NÃO combina com JSON estruturado.
-  let groundedText = userContent;
-  if (add_context_from_internet) {
-    try {
-      const step1 = await generate([{ role: 'user', parts: [{ text: userContent }] }], {
-        systemInstruction: systemInstruction + '\nPesquise na web e responda com informações reais e fontes; não invente.',
-        tools: [{ google_search: {} }], model,
-      });
-      groundedText = `${userContent}\n\n--- INFORMAÇÕES ENCONTRADAS NA WEB (use; não invente; cite fonte) ---\n${step1.text}`;
-    } catch { /* segue sem grounding */ }
-  }
+  // No nível gratuito, Google Search grounding não é oferecido para este modelo.
+  // Não simular pesquisa nem continuar silenciosamente sem fontes.
+  const groundedText = userContent;
 
   const wantsJson = Boolean(response_json_schema);
   const generationConfig = { temperature: typeof temperature === 'number' ? temperature : 0.2, ...(max_tokens || maxTokens ? { maxOutputTokens: max_tokens || maxTokens } : {}) };
@@ -102,4 +115,4 @@ export async function invokeLLM(options = {}) {
   }
 }
 
-export default { invokeLLM, hasGemini, getGeminiModel };
+export default { invokeLLM, geminiChat, hasGemini, getGeminiModel };

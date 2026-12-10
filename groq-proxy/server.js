@@ -8,7 +8,7 @@
 // Node >= 18 (usa fetch global). Sem dependências.
 //   PORT (Render injeta; default 10000)
 //   GROQ_API_KEY  (obrigatório — grátis em https://console.groq.com/keys)
-//   GROQ_MODEL    (default llama-3.3-70b-versatile)
+//   GROQ_MODEL    (default openai/gpt-oss-120b)
 //   GROQ_BASE_URL (default https://api.groq.com/openai/v1)
 //   CORS_ORIGIN   (default *; restrinja ao domínio do app em produção)
 // ============================================================
@@ -18,7 +18,7 @@ const http = require('http');
 
 const PORT = Number(process.env.PORT || 10000);
 const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
-const GROQ_MODEL = sanitizeModel(process.env.GROQ_MODEL || 'llama-3.3-70b-versatile');
+const GROQ_MODEL = sanitizeModel(process.env.GROQ_MODEL || 'openai/gpt-oss-120b');
 const GROQ_BASE_URL = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const MAX_BODY = 1 * 1024 * 1024; // 1 MB
@@ -33,7 +33,7 @@ function isClassificationModel(name) {
 }
 function sanitizeModel(name) {
   const m = String(name || '').trim();
-  return !m || isClassificationModel(m) ? 'llama-3.3-70b-versatile' : m;
+  return !m || isClassificationModel(m) ? 'openai/gpt-oss-120b' : m;
 }
 
 function cors(res) {

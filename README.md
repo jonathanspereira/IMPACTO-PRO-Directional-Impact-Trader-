@@ -164,12 +164,12 @@ docker compose down --rmi all --volumes
 - **Warmup:** avaliação a partir da 22ª vela, mínimo de 25 velas
 - **Squeeze → Expansão → 3 velas + rompimento + MA14 na mesma direção**
 - **Filtro de notícias:** sinais bloqueados entre 12h e 18h UTC (09h–15h BRT)
-- **Backtest automático:** TP 15 pips / SL 10 pips nas 5 velas seguintes
+- **Backtest demonstrativo:** TP 15 ticks / SL 10 ticks configurados por ativo, nas 5 velas seguintes. Não equivale a backtest validado e não inclui spread, slippage ou custos.
 
 ```bash
 # Rodar testes do motor de sinais
 npm test
-# ✔ 5 testes passando — 44 combinações (11 pares × 4 timeframes)
+# Os testes incluem validação OHLC/timestamps, exclusão da vela em formação e cálculo de backtest por tick-size. A simulação cobre 44 combinações (11 ativos × 4 timeframes); isso não constitui validação de rentabilidade.
 ```
 
 ---

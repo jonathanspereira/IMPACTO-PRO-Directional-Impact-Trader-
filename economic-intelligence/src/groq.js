@@ -2,10 +2,14 @@
 const GROQ_BASE = process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1';
 const KEY = () => (process.env.GROQ_API_KEY || '').trim();
 const GKEY = () => (process.env.GEMINI_API_KEY || '').trim();
-const PROVIDER = () => (process.env.AI_PROVIDER || 'groq').toLowerCase();
-const GMODEL = () => (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-const MODEL = () => (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim();
-export function hasGroq() { return PROVIDER() === 'gemini' ? Boolean(GKEY()) : Boolean(KEY()); }
+const PROVIDER = () => (process.env.AI_PROVIDER || 'gemini').toLowerCase();
+const GMODEL = () => (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
+const MODEL = () => (process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim();
+export function getAIProvider() { return PROVIDER() === 'gemini' ? 'gemini' : 'groq'; }
+export function getAIModel() { return getAIProvider() === 'gemini' ? GMODEL() : MODEL(); }
+export function hasLLM() { return getAIProvider() === 'gemini' ? Boolean(GKEY()) : Boolean(KEY()); }
+// Compatibilidade com imports antigos; representa o provedor LLM ativo, não apenas Groq.
+export const hasGroq = hasLLM;
 
 async function geminiChat(messages, opts = {}) {
   const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
@@ -25,8 +29,8 @@ export function isFailedGeneration(msg) {
   return s.includes('failed_generation') || s.includes('failed to generate json') || s.includes('failed to generate');
 }
 
-export async function groqChat(messages, opts = {}) {
-  if (!hasGroq()) { const e = new Error(PROVIDER() === 'gemini' ? 'GEMINI_API_KEY ausente no backend' : 'GROQ_API_KEY ausente no backend'); e.code = 'no_llm'; throw e; }
+export async function llmChat(messages, opts = {}) {
+  if (!hasLLM()) { const e = new Error(PROVIDER() === 'gemini' ? 'GEMINI_API_KEY ausente no backend' : 'GROQ_API_KEY ausente no backend'); e.code = 'no_llm'; throw e; }
   if (PROVIDER() === 'gemini') return geminiChat(messages, opts);
   const url = `${GROQ_BASE.replace(/\/$/, '')}/chat/completions`;
   const baseBody = {
@@ -60,3 +64,6 @@ export function parseJson(text) {
   const a = s.indexOf('{'); const b = s.lastIndexOf('}');
   try { return JSON.parse(a >= 0 && b > a ? s.slice(a, b + 1) : s); } catch { return null; }
 }
+
+// Alias legado para módulos que ainda importem groqChat.
+export const groqChat = llmChat;

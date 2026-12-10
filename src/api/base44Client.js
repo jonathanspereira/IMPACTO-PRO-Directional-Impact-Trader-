@@ -1,5 +1,5 @@
 import { createClient } from '@base44/sdk';
-// IA GRATUITA: agente de IA agora roda na GROQ, não no Base44.
+// IA padrão: Gemini Developer API; Groq permanece como alternativa configurável.
 import { invokeLLM as groqInvokeLLM, hasGroq } from './groqClient.js';
 import { invokeLLM as geminiInvokeLLM, hasGemini } from './geminiClient.js';
 import { signalBotReply } from './signalBot.js';
@@ -274,7 +274,7 @@ function hasAIConfigured() {
   return aiProvider() === 'gemini' ? hasGemini() : hasGroq();
 }
 
-function withGroqAI(client) {
+function withConfiguredAI(client) {
   try {
     const integrations = client.integrations || { Core: {} };
     const Core = integrations.Core || {};
@@ -290,7 +290,7 @@ function withGroqAI(client) {
   return client;
 }
 
-export const base44 = withGroqAI(rawBase44);
+export const base44 = withConfiguredAI(rawBase44);
 
 /**
  * Converte erros dos provedores de IA em mensagens amigáveis em português.

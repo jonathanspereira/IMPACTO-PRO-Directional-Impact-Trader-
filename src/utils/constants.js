@@ -1,15 +1,15 @@
 export const STRATEGY_ASSETS = [
-  { symbol: 'EURUSD', label: 'EUR/USD', tvSymbol: 'FX:EURUSD', basePrice: 1.085, decimals: 4 },
-  { symbol: 'GBPUSD', label: 'GBP/USD', tvSymbol: 'FX:GBPUSD', basePrice: 1.265, decimals: 4 },
-  { symbol: 'USDJPY', label: 'USD/JPY', tvSymbol: 'FX:USDJPY', basePrice: 149.5, decimals: 2 },
-  { symbol: 'XAUUSD', label: 'XAU/USD', tvSymbol: 'OANDA:XAUUSD', basePrice: 2320.0, decimals: 2 },
-  { symbol: 'AUDUSD', label: 'AUD/USD', tvSymbol: 'FX:AUDUSD', basePrice: 0.655, decimals: 4 },
-  { symbol: 'USDCHF', label: 'USD/CHF', tvSymbol: 'FX:USDCHF', basePrice: 0.895, decimals: 4 },
-  { symbol: 'USDBRL', label: 'USD/BRL', tvSymbol: 'FX_IDC:USDBRL', basePrice: 5.45, decimals: 4 },
-  { symbol: 'WIN', label: 'WIN (Mini Índice)', tvSymbol: 'BMFBOVESPA:WIN1!', basePrice: 128500, decimals: 0 },
-  { symbol: 'WDO', label: 'WDO (Mini Dólar)', tvSymbol: 'BMFBOVESPA:WDO1!', basePrice: 5450, decimals: 2 },
-  { symbol: 'PETR4', label: 'PETR4', tvSymbol: 'BMFBOVESPA:PETR4', basePrice: 38.5, decimals: 2 },
-  { symbol: 'VALE3', label: 'VALE3', tvSymbol: 'BMFBOVESPA:VALE3', basePrice: 62.3, decimals: 2 },
+  { symbol: 'EURUSD', label: 'EUR/USD', tvSymbol: 'FX:EURUSD', basePrice: 1.085, decimals: 4, tickSize: 0.0001 },
+  { symbol: 'GBPUSD', label: 'GBP/USD', tvSymbol: 'FX:GBPUSD', basePrice: 1.265, decimals: 4, tickSize: 0.0001 },
+  { symbol: 'USDJPY', label: 'USD/JPY', tvSymbol: 'FX:USDJPY', basePrice: 149.5, decimals: 2, tickSize: 0.01 },
+  { symbol: 'XAUUSD', label: 'XAU/USD', tvSymbol: 'OANDA:XAUUSD', basePrice: 2320.0, decimals: 2, tickSize: 0.01 },
+  { symbol: 'AUDUSD', label: 'AUD/USD', tvSymbol: 'FX:AUDUSD', basePrice: 0.655, decimals: 4, tickSize: 0.0001 },
+  { symbol: 'USDCHF', label: 'USD/CHF', tvSymbol: 'FX:USDCHF', basePrice: 0.895, decimals: 4, tickSize: 0.0001 },
+  { symbol: 'USDBRL', label: 'USD/BRL', tvSymbol: 'FX_IDC:USDBRL', basePrice: 5.45, decimals: 4, tickSize: 0.0001 },
+  { symbol: 'WIN', label: 'WIN (Mini Índice)', tvSymbol: 'BMFBOVESPA:WIN1!', basePrice: 128500, decimals: 0, tickSize: 5 },
+  { symbol: 'WDO', label: 'WDO (Mini Dólar)', tvSymbol: 'BMFBOVESPA:WDO1!', basePrice: 5450, decimals: 2, tickSize: 0.5 },
+  { symbol: 'PETR4', label: 'PETR4', tvSymbol: 'BMFBOVESPA:PETR4', basePrice: 38.5, decimals: 2, tickSize: 0.01 },
+  { symbol: 'VALE3', label: 'VALE3', tvSymbol: 'BMFBOVESPA:VALE3', basePrice: 62.3, decimals: 2, tickSize: 0.01 },
 ];
 
 export const STRATEGY_TIMEFRAMES = [

@@ -289,7 +289,11 @@ export function analyzeBollingerStrategy(candles, options = {}) {
   const completedCandles = Array.isArray(candles)
     ? candles.filter((candle) => Number.isFinite(Date.parse(candle?.time)) && Date.parse(candle.time) + timeframeMs <= nowMs)
     : candles;
-  const validation = validateCandles(completedCandles);
+  let validation = validateCandles(completedCandles);
+  if (validation.ok && Number.isFinite(nowMs) && completedCandles.length) {
+    const lastClosedAt = Date.parse(completedCandles[completedCandles.length - 1].time) + timeframeMs;
+    if (nowMs - lastClosedAt > timeframeMs * 3) validation = { ok: false, error: 'Dados desatualizados: a última vela fechada excede 3 períodos.' };
+  }
   const safeCandles = validation.ok ? completedCandles : [];
   const indicators = calculateIndicators(safeCandles);
   const { upper, lower, middle, bandwidth, ma14 } = indicators;
@@ -387,6 +391,9 @@ export function analyzeBollingerStrategy(candles, options = {}) {
       ma14: ma14[i],
       bandwidth: bandwidth[i],
       time: c.time || new Date().toISOString(),
+      tickSize: tickSize ?? null,
+      takeProfitPrice: Number.isFinite(tickSize) ? c.close + (direction === 'buy' ? 1 : -1) * TP_TICKS * tickSize : null,
+      stopLossPrice: Number.isFinite(tickSize) ? c.close - (direction === 'buy' ? 1 : -1) * SL_TICKS * tickSize : null,
       result,
     });
   }

@@ -48,7 +48,7 @@ export const dataProviders = [
         const observations = (data.observations || []).filter((row) => row.value !== '.' && Number.isFinite(Number(row.value)));
         if (!observations.length) continue;
         const latest = observations[0]; const previous = observations[1] || null;
-        out.push({ type: 'indicator', id: `fred_${id}`, indicator: id, country: 'US', currency: 'USD', source: 'fred', source_name: 'FRED', actual: latest.value, previous: previous?.value ?? null, reference_period: latest.date, event_time: latest.date, published_at: latest.date, validation_status: 'validated', raw: observations });
+        out.push({ type: 'indicator', id: `fred_${id}`, indicator: id, country: 'US', currency: 'USD', source: 'fred', source_name: 'FRED', actual: latest.value, previous: previous?.value ?? null, reference_period: latest.date, event_time: latest.date, published_at: latest.realtime_start || null, validation_status: 'validated', raw: observations });
       }
       return out;
     },
@@ -92,7 +92,7 @@ export const dataProviders = [
       const symbols = ['EUR/USD', 'GBP/USD', 'USD/JPY']; const out = [];
       for (const symbol of symbols) {
         const q = await fetchJson(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(creds.TWELVEDATA_API_KEY)}`, {}, { timeoutMs: 15000 });
-        if (Number.isFinite(Number(q.price)) && Number(q.price) > 0) out.push({ type: 'market_quote', id: `twelvedata_${symbol.replace('/', '_')}`, symbol, name: symbol, price: Number(q.price), source: 'twelvedata', as_of: q.datetime || new Date().toISOString(), validation_status: 'validated' });
+        if (Number.isFinite(Number(q.price)) && Number(q.price) > 0) out.push({ type: 'market_quote', id: `twelvedata_${symbol.replace('/', '_')}`, symbol, name: symbol, price: Number(q.price), source: 'twelvedata', as_of: q.datetime || null, validation_status: 'validated' });
       }
       return out;
     },

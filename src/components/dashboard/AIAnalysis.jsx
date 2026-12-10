@@ -26,11 +26,11 @@ export default function AIAnalysis({ event, trades = [] }) {
     try {
       const r = await base44.integrations.Core.InvokeLLM({
         model: 'gemini_3_8_flash',
-        add_context_from_internet: true,
+        add_context_from_internet: false,
         prompt: `Você é um analista de trading especialista no Método de Impacto Direcional.
 Evento: "${event.title}" (${event.country}), par ${event.currency_pair || 'N/A'}, anterior="${event.previous || 'N/A'}", previsão="${event.forecast || 'N/A'}", real="${event.actual || 'ainda não divulgado'}".
 Últimas operações do trader: ${recentTrades.join('; ') || 'Nenhuma'}.
-Faça uma análise cruzada (evento + histórico) e forneça em português: viés (compra/venda/neutro), confiança %, stop loss em pips, take profit em pips, justificativa detalhada, níveis-chave e aviso de risco.`,
+Faça uma análise apenas com os dados do evento e operações fornecidas; NÃO afirme que consultou notícias ou dados em tempo real. Se faltarem informações, declare a limitação. Forneça em português: viés (compra/venda/neutro), confiança %, stop loss em pips, take profit em pips, justificativa detalhada, níveis-chave e aviso de risco.`,
         response_json_schema: {
           type: 'object',
           properties: {
@@ -63,7 +63,7 @@ Faça uma análise cruzada (evento + histórico) e forneça em português: viés
             <Badge variant="neutral">1 crédito/análise</Badge>
           </div>
           <CardDescription>
-            Cruza o próximo evento + histórico similar + últimas 10 operações do diário.
+            Cruza o evento selecionado + últimas 10 operações do diário. Não consulta notícias em tempo real.
           </CardDescription>
         </div>
         <Button onClick={handleAnalyze} disabled={loading || !event}>

@@ -140,7 +140,7 @@ docker compose down --rmi all --volumes
 | `DEV_PORT` | Porta do servidor Vite (desenvolvimento) | `5173` |
 
 > Sem `VITE_BASE44_APP_ID` o app roda em **modo local** com dados persistidos no `localStorage` do navegador.
-> A **IA agora é Groq (gratuita)**, não Base44 — ver seção [Substituir Base44 AI por Groq](#-substituir-base44-ai-por-groq-gratuito).
+> A **IA agora é Gemini (gratuita dentro das quotas do Google)**, não Base44 — ver seção [Provedor de IA: Gemini gratuito](#-provedor-de-ia-gemini-gratuito-padrão).
 
 ---
 
@@ -206,54 +206,32 @@ Já existe `render.yaml` na raiz. No Render: **New → Blueprint**, selecione o 
 
 ---
 
-## 🤖 Substituir Base44 AI por Groq (gratuito)
+## 🤖 Provedor de IA: Gemini gratuito (padrão)
 
-O **agente de IA do Base44** foi substituído pela **Groq** (provedor **gratuito**, compatível com OpenAI). **Não consome créditos Base44.**
+A IA do aplicativo usa **Google Gemini Developer API**, com o modelo **`gemini-3.8-flash`**. A integração mantém a interface compatível com `base44.integrations.Core.InvokeLLM` e também direciona o agente local `signal_bot` para Gemini. A Groq permanece no código apenas como alternativa manual; não é o provedor padrão.
 
-### O que mudou
-- `base44.integrations.Core.InvokeLLM(...)` → **Groq** (`src/api/groqClient.js` → `invokeLLM`). Mesma assinatura usada no app (`prompt`, `response_json_schema`, `model`, `temperature`, `max_tokens`, `add_context_from_internet`, `file_urls`, `system`). Funciona **com ou sem** `VITE_BASE44_APP_ID`.
-- Agente **`signal_bot`** → **Groq** (`src/api/signalBot.js` → `signalBotReply`), reaproveitando as instruções de `base44/agents/signal_bot.jsonc`; `/sinais`, `/ajuda`, sinais recentes (`SignalAlert`).
-- `formatAIErrorMessage` cobre erros Groq (chave, 429 rate limit, modelo, JSON).
-- `model: 'gemini_3_8_flash'` etc. do Base44 são **ignorados** → modelo Groq.
-- **Base44 continua** apenas para **persistência** (`entities`, `agents` storage); **sem Telegram**.
-  Toda inferência que **este app inicia** usa Groq (`InvokeLLM` + `signalBotReply`).
-  **Ressalva honesta (Base44 cloud):** com `VITE_BASE44_APP_ID`, `base44.agents.addMessage` ainda chama o Base44, que
-  **pode executar o agente `signal_bot` do Base44** (LLM próprio). Para **garantir inferência 100% Groq**,
-  **remova/desative o agente `signal_bot` no Base44** e use `signalBotReply`, ou rode **modo local** (sem `VITE_BASE44_APP_ID`).
-  No **modo local**, `signal_bot` já é **Groq** (`agents.addMessage` gera resposta via Groq).
+### Configuração segura
 
-### Ativar a Groq (chave grátis)
-1. Crie chave em **https://console.groq.com/keys** (free tier).
-2. Escolha **uma** opção (variáveis `VITE_*` são **embutidas no build estático**; rebuild após mudar):
+1. Gere uma chave em <https://aistudio.google.com/apikey>.
+2. Publique o serviço `gemini-proxy/` no Render (Blueprint ou Web Service):
+   - Root Directory: `gemini-proxy`
+   - Build Command: `npm install`
+   - Start Command: `npm start`
+   - Health Check: `/health`
+   - Env: `GEMINI_API_KEY` (secret), `GEMINI_MODEL=gemini-3.8-flash`, `CORS_ORIGIN` (domínio exato do app).
+3. No Static Site do app, configure `VITE_AI_PROVIDER=gemini`, `VITE_GEMINI_MODEL=gemini-3.8-flash` e `VITE_GEMINI_PROXY_URL=https://URL-DO-PROXY`.
+4. Faça novo deploy/build do frontend. Variáveis `VITE_*` são incorporadas no bundle durante o build.
 
-**🔒 Produção — proxy server-side (recomendado).** Não exponha a chave no browser.
-```bash
-# serviço separado: groq-proxy/ (Node, sem deps)
-cd groq-proxy && GROQ_API_KEY=gsk_xxx PORT=10000 npm start
-# app:
-VITE_GROQ_PROXY_URL=https://seu-proxy.onrender.com   # SEM VITE_GROQ_API_KEY no browser
-VITE_GROQ_MODEL=openai/gpt-oss-120b
-```
-Render: veja `groq-proxy/README.md` e o bloco comentado `GROQ PROXY` em `render.yaml`; `CORS_ORIGIN` = domínio da app.
+**Nunca configure `VITE_GEMINI_API_KEY` em produção.** A chave fica somente no Render, no serviço proxy. O proxy força o modelo definido no servidor e aplica limite básico por IP.
 
-**⚠️ Desenvolvimento — chave direta (NÃO usar em produção).**
-```bash
-VITE_GROQ_API_KEY=gsk_xxx
-VITE_GROQ_MODEL=openai/gpt-oss-120b
-```
-Em SPA estática, `VITE_GROQ_API_KEY` vai no JS público — qualquer um pode usar sua chave (rate-limit). **Prefira o proxy.**
+### Limites do plano gratuito
 
-### Modelos Groq (free)
-`openai/gpt-oss-120b` (padrão) e `openai/gpt-oss-20b`. Consulte https://console.groq.com/docs/models para a lista atualizada. Modelos podem ser descontinuados; confirme o ID ativo no painel da Groq.
+- O uso de tokens do modelo pode ser gratuito dentro das quotas do Google; limites de RPM/RPD variam e podem mudar.
+- No nível gratuito do Gemini 3.8 Flash, o grounding com Google Search não está disponível. Por isso, pedidos que exigem pesquisa web são recusados explicitamente em vez de fingir que houve consulta.
+- A análise de evento do dashboard usa apenas os dados fornecidos e deixa claro que não consulta notícias em tempo real.
+- O Google informa que conteúdo enviado no nível gratuito pode ser usado para melhorar seus produtos. Não envie dados sensíveis ou confidenciais.
 
-### Limitações honestas vs Base44
-- **Sem web search embutido.** `add_context_from_internet: true` é **no-op**; o modelo é instruído a **não inventar** notícias/cotações. Recursos que pediam "manchetes recentes" (ex.: `LiveMarketNews`) **não** têm fonte real-time sem provedor de notícias/web-search adicional.
-- **`file_urls`** não suportado (sem visão Groq aqui).
-- **Dados de mercado reais** não são fornecidos pela Groq. O painel BB+MA14 permanece em **modo demonstração com candles sintéticos** até que um feed OHLC verificável seja conectado; IA não é fonte de cotação. A simulação não gera alertas operacionais nem é apresentada como dado ao vivo. A IA é análise/formatação, **não recomendação financeira**.
-- **Sem Telegram.** Sinais são gravados como `SignalAlert` (`src/utils/signalAlert.js` → `persistSignalAlert`); nenhuma entrega externa. Aba/página Telegram e `telegramNotifier` removidos.
-- Sem `VITE_GROQ_PROXY_URL`/`VITE_GROQ_API_KEY`, recursos de IA ficam indisponíveis; **app segue funcionando** com o motor local.
-
----
+Documentação: <https://ai.google.dev/gemini-api/docs/pricing> e <https://ai.google.dev/gemini-api/docs/models>.
 
 ## 🌍 GLOBAL MARKET INTELLIGENCE AI
 
@@ -279,7 +257,7 @@ Cada fonte = conector independente (`auth`, `fetch`, `normalize`, `testIntegrati
 - **Mercados:** Ásia (Nikkei 225, China A50, Hang Seng), Europa (DAX 40, CAC 40, FTSE 100), EUA (Nasdaq 100, Dow, S&P 500), **Forex** (DXY, EUR/USD, USD/JPY, GBP/USD, USD/CAD, AUD/USD, USD/CHF), **Juros** (US10Y, US02Y + internacionais), **Commodities** (ouro, prata, petróleo, gás), **Volatilidade** (VIX). Preços **reais** só com provedor conectado; **nada inventado**.
 - **`GET /api/markets/instruments`.**
 
-### IA (Groq gratuito, **chave no backend** `GROQ_API_KEY`, não frontend)
+### IA (Gemini gratuito, **chave no backend** `GEMINI_API_KEY`, não frontend)
 Lê notícias **coletadas**; **não inventa**; informa indisponível; separa **fatos confirmados × expectativas × hipóteses**; classifica **IMPACTO MUITO ALTO/ALTO/MODERADO/BAIXO**; ativos afetados + motivo; identifica **decisões BC**, **mudanças expectativas de juros**, **divergências**, **volatilidade**; **cruza** moedas/índices/juros/commodities; **não dá compra/venda só pela notícia** (confirma reação de preços/juros); **não mostra probabilidade sem histórico estatístico validado**; **relatórios automáticos** (`/api/report`); distingue **publicação × coleta**; mostra fonte/link. Sem `GROQ_API_KEY` → `unprocessed`, nada inferido.
 
 ### Alertas (`/api/alerts`, `/api/alerts/preferences`, SSE `/events`)
@@ -295,18 +273,9 @@ Banco central, notícia alto impacto, indicador divulgado, expectativa de juros 
 
 ---
 
-## 🤖 Provider Gemini (Google) — web search + JSON
+## Compatibilidade Gemini
 
-**Provider IA selecionável:** `VITE_AI_PROVIDER=groq` (default) **ou `gemini`** (app); backend GMIA `AI_PROVIDER=groq|gemini`. 
+A implementação anterior do Gemini foi consolidada na seção [Provedor de IA: Gemini gratuito](#-provedor-de-ia-gemini-gratuito-padrão). O modelo padrão atual é `gemini-3.8-flash`; o proxy mantém a chave fora do navegador.
 
-**Gemini** `geminiClient.js` `invokeLLM` (drop-in `InvokeLLM`):
-- `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`, header **`X-goog-api-key`**, `systemInstruction`, `contents`, `temperature`, `maxOutputTokens`. 
-- **Web search REAL:** `add_context_from_internet=true` → `tools:[{google_search:{}}]` (**Gemini SIM tem grounding**, diferente de Groq grátis!). 
-- **JSON estruturado:** `response_json_schema`→`generationConfig.responseMimeType="application/json"`+`responseSchema`. 
-- ⚠️ **`google_search` + JSON estruturado NÃO combinam numa chamada → 2 passos.** 
-- **`model` Base44/Groq ignorado** → `VITE_GEMINI_MODEL`/`GEMINI_MODEL` (`gemini-2.5-flash`, `gemini-flash-latest`, `gemini-2.5-pro`). 
-- **failed_generation** retry; **não inventa**. 
-
-**🔒 SEGURANÇA — chave NUNCA no frontend em produção.** `X-goog-api-key` **não** vai no browser. Use **`VITE_GEMINI_PROXY_URL`** (proxy server-side) + backend **`GEMINI_API_KEY`**. **Não use `VITE_GEMINI_API_KEY` em produção** (SPA expõe). `VITE_GEMINI_API_KEY` só dev. `VITE_*` rebuild. 
 
 **🔑 Chave GRÁTIS:** https://aistudio.google.com/apikey · env `GEMINI_API_KEY` (backend) / `VITE_GEMINI_API_KEY` (dev app). **`Groq` permanece default; nada removido.** `npm test`+build OK.

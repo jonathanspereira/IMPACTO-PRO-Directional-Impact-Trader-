@@ -77,7 +77,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, {
         service: 'global-market-intelligence-ai',
         db: dbPath(),
-        llm_groq: hasGroq(),
+        llm_ready: hasLLM(), llm_provider: getAIProvider(), llm_model: getAIModel(),
         counts: {
           sources: sources.length,
           connected: sources.filter((s) => s.status === 'connected').length,

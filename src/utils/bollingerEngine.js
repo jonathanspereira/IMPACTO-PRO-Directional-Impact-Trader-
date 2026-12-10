@@ -8,10 +8,8 @@ export const MIN_CANDLES = 25;
 export const SQUEEZE_LOOKBACK = 5;
 export const POST_SQUEEZE_WINDOW = 10;
 export const EXPANSION_MIN_RATIO = 1.003; // > 0,3%
-export const PIP_SIZE = 0.0001;
-export const TP_PIPS = 15;
-export const SL_PIPS = 10;
-export const SIGNAL_CONFIDENCE = 85;
+export const TP_TICKS = 15;
+export const SL_TICKS = 10;
 export const SIGNAL_DISPLAY_WINDOW_MS = 3 * 60 * 60 * 1000; // 3 horas
 
 /**
@@ -161,6 +159,28 @@ export function generateSimulatedCandles(pair = 'EURUSD', timeframe = '5m', endT
   return candles;
 }
 
+/** Valida OHLC, timestamps e ordenação antes de calcular indicadores/sinais. */
+export function validateCandles(candles) {
+  if (!Array.isArray(candles)) return { ok: false, error: 'A fonte não retornou uma lista de velas.' };
+  if (candles.length < MIN_CANDLES) return { ok: false, error: `Dados insuficientes: mínimo de ${MIN_CANDLES} velas.` };
+  let previousTime = -Infinity;
+  for (let i = 0; i < candles.length; i += 1) {
+    const candle = candles[i];
+    if (!candle || !['open', 'high', 'low', 'close'].every((key) => Number.isFinite(Number(candle[key])))) {
+      return { ok: false, error: `OHLC inválido na vela ${i + 1}.` };
+    }
+    const open = Number(candle.open), high = Number(candle.high), low = Number(candle.low), close = Number(candle.close);
+    if (low <= 0 || high < Math.max(open, close) || low > Math.min(open, close) || high < low) {
+      return { ok: false, error: `Relação OHLC inconsistente na vela ${i + 1}.` };
+    }
+    const timestamp = Date.parse(candle.time);
+    if (!Number.isFinite(timestamp)) return { ok: false, error: `Timestamp ausente ou inválido na vela ${i + 1}.` };
+    if (timestamp <= previousTime) return { ok: false, error: 'Velas fora de ordem ou com timestamps duplicados.' };
+    previousTime = timestamp;
+  }
+  return { ok: true, error: null };
+}
+
 /**
  * Calcula Bandas de Bollinger (20, 2.0) e MA14 sobre uma série de velas OHLC.
  */
@@ -224,12 +244,11 @@ export function isSqueezeAt(bandwidth, k) {
   return true;
 }
 
-/**
- * Backtest automático de até 5 velas seguintes (TP 15 pips, SL 10 pips, pip = 0,0001).
- */
-export function evaluateSignalBacktest(candles, signalIndex, direction, entryPrice) {
-  const tpDist = TP_PIPS * PIP_SIZE;
-  const slDist = SL_PIPS * PIP_SIZE;
+/** Backtest conservador em ticks do instrumento; não assume que todo ativo usa pip forex. */
+export function evaluateSignalBacktest(candles, signalIndex, direction, entryPrice, tickSize) {
+  if (!Number.isFinite(tickSize) || tickSize <= 0) return 'not_configured';
+  const tpDist = TP_TICKS * tickSize;
+  const slDist = SL_TICKS * tickSize;
   const maxIdx = Math.min(candles.length - 1, signalIndex + 5);
 
   for (let j = signalIndex + 1; j <= maxIdx; j += 1) {
@@ -263,10 +282,15 @@ export function analyzeBollingerStrategy(candles, options = {}) {
     filterLast3Hours = true,
   } = options;
 
-  const indicators = calculateIndicators(candles);
+  const validation = validateCandles(candles);
+  const safeCandles = validation.ok ? candles : [];
+  const indicators = calculateIndicators(safeCandles);
   const { upper, lower, middle, bandwidth, ma14 } = indicators;
+  const asset = STRATEGY_ASSETS.find((item) => item.symbol === pair);
+  const tickSize = asset?.tickSize;
+  candles = safeCandles;
 
-  if (!candles || candles.length < MIN_CANDLES) {
+  if (!validation.ok || !candles || candles.length < MIN_CANDLES) {
     return {
       candles: candles || [],
       indicators,
@@ -276,6 +300,8 @@ export function analyzeBollingerStrategy(candles, options = {}) {
       stats: { total: 0, wins: 0, losses: 0, pending: 0, winRate: 0 },
       checklist: {
         hasMinCandles: false,
+        dataValid: validation.ok,
+        dataError: validation.error || null,
         hasSqueezeRecent: false,
         isExpanding: false,
         hasThreeCandles: false,
@@ -340,7 +366,7 @@ export function analyzeBollingerStrategy(candles, options = {}) {
 
     if (!direction) continue;
 
-    const result = evaluateSignalBacktest(candles, i, direction, c.close);
+    const result = evaluateSignalBacktest(candles, i, direction, c.close, tickSize);
     allSignals.push({
       id: `${pair}_${timeframe}_${i}_${c.time || i}`,
       pair,
@@ -354,7 +380,6 @@ export function analyzeBollingerStrategy(candles, options = {}) {
       ma14: ma14[i],
       bandwidth: bandwidth[i],
       time: c.time || new Date().toISOString(),
-      confidence: SIGNAL_CONFIDENCE,
       result,
     });
   }
@@ -400,6 +425,8 @@ export function analyzeBollingerStrategy(candles, options = {}) {
   const checklist = latestSignal
     ? {
         hasMinCandles: true,
+        dataValid: true,
+        dataError: null,
         hasSqueezeRecent: true,
         isExpanding: true,
         hasThreeCandles: true,
@@ -409,6 +436,8 @@ export function analyzeBollingerStrategy(candles, options = {}) {
       }
     : {
         hasMinCandles: candles.length >= MIN_CANDLES,
+        dataValid: true,
+        dataError: null,
         hasSqueezeRecent,
         isExpanding:
           bandwidth[lastIdx] !== null &&

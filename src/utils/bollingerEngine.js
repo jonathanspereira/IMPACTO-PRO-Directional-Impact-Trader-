@@ -282,8 +282,15 @@ export function analyzeBollingerStrategy(candles, options = {}) {
     filterLast3Hours = true,
   } = options;
 
-  const validation = validateCandles(candles);
-  const safeCandles = validation.ok ? candles : [];
+  const tf = STRATEGY_TIMEFRAMES.find((item) => item.value === timeframe);
+  const timeframeMs = (tf?.minutes || 5) * 60 * 1000;
+  const nowMs = referenceNow ? new Date(referenceNow).getTime() : Date.now();
+  // Candles are timestamped at their opening time: discard the still-forming candle to avoid repainting.
+  const completedCandles = Array.isArray(candles)
+    ? candles.filter((candle) => Number.isFinite(Date.parse(candle?.time)) && Date.parse(candle.time) + timeframeMs <= nowMs)
+    : candles;
+  const validation = validateCandles(completedCandles);
+  const safeCandles = validation.ok ? completedCandles : [];
   const indicators = calculateIndicators(safeCandles);
   const { upper, lower, middle, bandwidth, ma14 } = indicators;
   const asset = STRATEGY_ASSETS.find((item) => item.symbol === pair);

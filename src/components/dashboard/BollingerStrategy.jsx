@@ -3,8 +3,6 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronDown,
-  Loader2,
-  RefreshCw,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
@@ -17,7 +15,6 @@ import { STRATEGY_ASSETS, STRATEGY_TIMEFRAMES } from '@/utils/constants';
 import { formatSaoPaulo } from '@/utils/datePtBr';
 import { formatAssetPrice } from '@/utils/constants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -135,8 +132,6 @@ function CheckRow({ ok, label }) {
 export default function BollingerStrategy() {
   const [pair, setPair] = useState('EURUSD');
   const [timeframe, setTimeframe] = useState('5m');
-  const [loading, setLoading] = useState(false);
-  const [liveError, setLiveError] = useState('');
   const [analysis, setAnalysis] = useState(null);
   const [showRules, setShowRules] = useState(false);
   const prevSignalId = useRef(null);
@@ -144,7 +139,7 @@ export default function BollingerStrategy() {
   const isNewsBlocked = isNewsFilterBlocked(new Date());
 
   const runAnalysis = useCallback(
-    (candles, isLive = false) => {
+    (candles) => {
       const res = analyzeBollingerStrategy(candles, {
         pair,
         timeframe,
@@ -152,7 +147,7 @@ export default function BollingerStrategy() {
         referenceNow: null,
         filterLast3Hours: true,
       });
-      setAnalysis({ ...res, isLive });
+      setAnalysis(res);
       return res;
     },
     [pair, timeframe]
@@ -167,9 +162,7 @@ export default function BollingerStrategy() {
     prevSignalId.current = null;
   }, [pair, timeframe, runAnalysis]);
 
-  const handleRefreshLive = () => {
-    setLiveError('Dados de mercado ao vivo não estão configurados para este ativo. A IA não é uma fonte verificável de candles; exibindo apenas simulação até conectar um provedor de mercado com timestamps e preços auditáveis.');
-  };
+
 
   const { latestSignal, signals = [], stats, checklist, candles = [], indicators = {} } = analysis || {};
   const asset = STRATEGY_ASSETS.find((a) => a.symbol === pair) || STRATEGY_ASSETS[0];
@@ -181,7 +174,7 @@ export default function BollingerStrategy() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-violet-500 shadow shadow-violet-500/60" />
-            <CardTitle>BB + MA14 · Tempo Real</CardTitle>
+            <CardTitle>BB + MA14 · Demonstração</CardTitle>
             <Badge variant="neutral">Simulação · candles sintéticos</Badge>
             {isNewsBlocked && (
               <Badge variant="warning" className="animate-pulse">
@@ -194,16 +187,6 @@ export default function BollingerStrategy() {
             <span className="text-xs font-semibold text-slate-300" title="Resultado calculado sobre candles sintéticos; não representa desempenho real">
               Simulado · {stats?.winRate ?? 0}% · {stats?.wins ?? 0}W/{stats?.losses ?? 0}L
             </span>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={handleRefreshLive}
-              disabled={loading}
-              title="Fonte de candles reais ainda não configurada"
-            >
-              {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-              Atualizar
-            </Button>
           </div>
         </div>
 
@@ -229,11 +212,9 @@ export default function BollingerStrategy() {
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {liveError && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-            {liveError}
-          </div>
-        )}
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+          Este painel usa candles sintéticos para demonstrar as regras. Ainda não há feed de mercado conectado para gerar sinais operacionais ao vivo. Resultados e taxa de acerto desta simulação não representam desempenho real.
+        </div>
 
         {checklist?.dataError && <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-200">Qualidade dos dados: {checklist.dataError}</div>}
 

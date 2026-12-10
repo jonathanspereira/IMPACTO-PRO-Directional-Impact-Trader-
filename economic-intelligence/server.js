@@ -5,7 +5,7 @@
 //   EI_DB_PATH  (default ./data/economic-intelligence.db)
 //   EI_POLL_INTERVAL_MS (default 120000)
 //   EI_CORS_ORIGIN
-//   GROQ_API_KEY (backend LLM; NUNCA no frontend) + GROQ_MODEL
+//   AI_PROVIDER=gemini (padrão), GEMINI_API_KEY + GEMINI_MODEL; Groq é fallback opcional
 //   Chaves de provedores: FRED_API_KEY, FINNHUB_API_KEY, TWELVEDATA_API_KEY,
 //   ALPHAVANTAGE_API_KEY, TRADINGECONOMICS_API_KEY, BENZINGA_API_KEY,
 //   WTO_API_KEY, REUTERS_*, BLOOMBERG_*, FT_*, CNBC_*, MARKETWATCH_*,
@@ -18,7 +18,7 @@ import { connectors, listConnectors, getConnector, MARKET_INSTRUMENTS, ALL_INSTR
 import { ECONOMIC_INDICATORS } from './src/economicIndicators.js';
 import { startScheduler, runSource, testIntegration, testAllIntegrations, recentRuns, events, getAlertPrefs, setAlertPrefs } from './src/scheduler.js';
 import { generateMarketReport } from './src/economicIntelligence.js';
-import { hasGroq } from './src/groq.js';
+import { hasLLM, getAIProvider, getAIModel } from './src/groq.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const CORS = process.env.EI_CORS_ORIGIN || '*';
@@ -34,7 +34,7 @@ const server = http.createServer(async (req, res) => {
   const q = Object.fromEntries(u.searchParams);
 
   try {
-    if (p === '/health') return json(res, 200, { ok: true, service: 'global-market-intelligence-ai', db: dbPath(), llm_groq: hasGroq(), sources: connectors.length });
+    if (p === '/health') return json(res, 200, { ok: true, service: 'global-market-intelligence-ai', db: dbPath(), llm_ready: hasLLM(), llm_provider: getAIProvider(), llm_model: getAIModel(), sources: connectors.length });
 
     // SSE — atualização contínua
     if (p === '/events') {
@@ -152,6 +152,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   // eslint-disable-next-line no-console
-  console.log(`[global-market-intelligence-ai] http://0.0.0.0:${PORT} db=${dbPath()} groq=${hasGroq() ? 'on' : 'off'}`);
+  console.log(`[global-market-intelligence-ai] http://0.0.0.0:${PORT} db=${dbPath()} llm=${getAIProvider()}:${hasLLM() ? 'on' : 'off'}`);
   startScheduler();
 });

@@ -1,7 +1,7 @@
 import { createClient } from '@base44/sdk';
 // IA GRATUITA: agente de IA agora roda na GROQ, não no Base44.
 import { invokeLLM as groqInvokeLLM, hasGroq } from './groqClient.js';
-import { invokeLLM as geminiInvokeLLM } from './geminiClient.js';
+import { invokeLLM as geminiInvokeLLM, hasGemini } from './geminiClient.js';
 import { signalBotReply } from './signalBot.js';
 
 const APP_ID = import.meta.env?.VITE_BASE44_APP_ID;
@@ -199,7 +199,7 @@ function createLocalClient() {
 
         // ── signal_bot com GROQ (substitui agente Base44 no modo local) ──
         // Apenas para mensagens do usuário; não quebra o fluxo se a IA falhar.
-        if (msg.role !== 'assistant' && list[idx].agent_name === 'signal_bot' && hasGroq()) {
+        if (msg.role !== 'assistant' && list[idx].agent_name === 'signal_bot' && hasAIConfigured()) {
           try {
             const history = list[idx].messages.slice(0, -1); // exclui a msg recém-adicionada
             let recentSignals = [];
@@ -262,12 +262,16 @@ const rawBase44 = APP_ID
   : createLocalClient();
 
 /**
- * Substitui `integrations.Core.InvokeLLM` por GROQ (gratuito).
+ * Substitui `integrations.Core.InvokeLLM` pelo provedor configurado.
  * Mantém o resto do cliente Base44 (entities/agents/auth) intacto.
  * Não muta o SDK: usa prototype chain + reatribuição protegida.
  */
 function aiProvider() {
-  try { return String(import.meta.env?.VITE_AI_PROVIDER || import.meta.env?.AI_PROVIDER || 'groq').toLowerCase(); } catch { return 'groq'; }
+  try { return String(import.meta.env?.VITE_AI_PROVIDER || import.meta.env?.AI_PROVIDER || 'gemini').toLowerCase(); } catch { return 'gemini'; }
+}
+
+function hasAIConfigured() {
+  return aiProvider() === 'gemini' ? hasGemini() : hasGroq();
 }
 
 function withGroqAI(client) {
@@ -276,7 +280,7 @@ function withGroqAI(client) {
     const Core = integrations.Core || {};
     const newIntegrations = Object.create(integrations);
     newIntegrations.Core = Object.create(Core);
-    // InvokeLLM agora é Groq, com ou sem Base44 configurado.
+    // InvokeLLM usa o provedor configurado, com ou sem Base44 configurado.
     newIntegrations.Core.InvokeLLM = (options) => (aiProvider() === 'gemini' ? geminiInvokeLLM(options) : groqInvokeLLM(options));
     client.integrations = newIntegrations;
   } catch {
@@ -289,7 +293,7 @@ function withGroqAI(client) {
 export const base44 = withGroqAI(rawBase44);
 
 /**
- * Converte erros da IA (Groq gratuito; Base44 remanescente) em mensagem amigável em português.
+ * Converte erros dos provedores de IA em mensagens amigáveis em português.
  */
 export function formatAIErrorMessage(err) {
   const msg = String(err?.message || err || '');

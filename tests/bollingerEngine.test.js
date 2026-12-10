@@ -115,3 +115,10 @@ test('does not evaluate the still-forming candle', () => {
   assert.equal(result.candles.length, 79);
   assert.ok(result.candles.at(-1).time < now);
 });
+
+test('rejects stale candles instead of presenting outdated data as current', () => {
+  const candles = generateSimulatedCandles('EURUSD', '5m', '2026-11-29T20:00:00Z');
+  const result = analyzeBollingerStrategy(candles, { pair: 'EURUSD', timeframe: '5m', referenceNow: '2026-11-29T22:00:00Z' });
+  assert.equal(result.latestSignal, null);
+  assert.match(result.checklist.dataError, /desatualizados/);
+});

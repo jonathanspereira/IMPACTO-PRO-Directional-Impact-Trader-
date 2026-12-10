@@ -1,6 +1,6 @@
 // Provedores de dados/APIs — chave OBRIGATÓRIA via env (segredos nunca no frontend).
 // NÃO marcado 'connected' sem testIntegration real com a credencial presente.
-import { Connector, fetchJson, provenance } from './base.js';
+import { Connector, fetchJson } from './base.js';
 
 class DataProviderConnector extends Connector {
   constructor(cfg) { super({ kind: 'data_provider', ...cfg }); this.testUrl = cfg.testUrl; this.collector = cfg.collector || null; this.keyEnv = cfg.auth?.env?.[0]; this.keyParam = cfg.keyParam || 'api_key'; }

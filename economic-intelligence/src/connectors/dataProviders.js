@@ -21,7 +21,8 @@ class DataProviderConnector extends Connector {
       : Array.isArray(data?.data) ? data.data.length
       : Array.isArray(data?.results) ? data.results.length
       : data && typeof data === 'object' ? Object.keys(data).length : 0;
-    const ok = count > 0 && !data?.error && !data?.['Error Message'] && !data?.Information;
+    const providerError = data?.error || data?.['Error Message'] || data?.Information || data?.Note || data?.note || data?.status === 'error' || data?.s === 'no_data';
+    const ok = count > 0 && !providerError;
     return { ok, sampleCount: ok ? count : 0, error: ok ? null : (data?.error || data?.['Error Message'] || data?.Information || 'empty'), sample: Array.isArray(data) ? data.slice(0, 1) : undefined };
   }
   async _collect({ limit = 50 } = {}) {

@@ -239,12 +239,12 @@ Render: veja `groq-proxy/README.md` e o bloco comentado `GROQ PROXY` em `render.
 **⚠️ Desenvolvimento — chave direta (NÃO usar em produção).**
 ```bash
 VITE_GROQ_API_KEY=gsk_xxx
-VITE_GROQ_MODEL=llama-3.3-70b-versatile
+VITE_GROQ_MODEL=openai/gpt-oss-120b
 ```
 Em SPA estática, `VITE_GROQ_API_KEY` vai no JS público — qualquer um pode usar sua chave (rate-limit). **Prefira o proxy.**
 
 ### Modelos Groq (free)
-`llama-3.3-70b-versatile` (padrão), `openai/gpt-oss-20b`, `gemma2-9b-it`, `mixtral-8x7b-32768`. Ver https://console.groq.com/docs/models. Free tier tem **rate limits** (HTTP 429).
+`openai/gpt-oss-120b` (padrão) e `openai/gpt-oss-20b`. Consulte https://console.groq.com/docs/models para a lista atualizada. Modelos podem ser descontinuados; confirme o ID ativo no painel da Groq.
 
 ### Limitações honestas vs Base44
 - **Sem web search embutido.** `add_context_from_internet: true` é **no-op**; o modelo é instruído a **não inventar** notícias/cotações. Recursos que pediam "manchetes recentes" (ex.: `LiveMarketNews`) **não** têm fonte real-time sem provedor de notícias/web-search adicional.

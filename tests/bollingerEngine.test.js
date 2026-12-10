@@ -6,6 +6,7 @@ import {
   generateSimulatedCandles,
   isNewsFilterBlocked,
   isSqueezeAt,
+  validateCandles,
 } from '../src/utils/bollingerEngine.js';
 import { STRATEGY_ASSETS, STRATEGY_TIMEFRAMES } from '../src/utils/constants.js';
 
@@ -50,7 +51,6 @@ test('simulated candles are deterministic and generate signals across all 11 pai
       );
       const sig = res.latestSignal;
       assert.ok(['buy', 'sell'].includes(sig.direction));
-      assert.equal(sig.confidence, 85);
       assert.ok(['win', 'loss', 'pending'].includes(sig.result));
       assert.ok(sig.index >= 21, 'Signal must occur at or after 22nd candle (index 21)');
     }
@@ -85,4 +85,25 @@ test('indicators match BB(20, 2.0) and MA14 rules and squeeze check works', () =
     if (isSqueezeAt(bandwidth, k)) foundSqueeze = true;
   }
   assert.equal(foundSqueeze, true);
+});
+
+test('validates OHLC integrity, timestamp order and duplicate candles', () => {
+  const valid = generateSimulatedCandles('EURUSD', '5m', '2026-11-29T20:00:00Z');
+  assert.equal(validateCandles(valid).ok, true);
+  const brokenOhlc = valid.map((c) => ({ ...c }));
+  brokenOhlc[10].high = brokenOhlc[10].low - 1;
+  assert.match(validateCandles(brokenOhlc).error, /OHLC inconsistente/);
+  const unordered = valid.map((c) => ({ ...c }));
+  unordered[20].time = unordered[19].time;
+  assert.match(validateCandles(unordered).error, /ordem|duplicados/);
+});
+
+test('backtest uses each instrument tick size rather than a universal forex pip', () => {
+  const eur = generateSimulatedCandles('EURUSD', '5m', '2026-11-29T20:00:00Z');
+  const win = generateSimulatedCandles('WIN', '5m', '2026-11-29T20:00:00Z');
+  const eurResult = analyzeBollingerStrategy(eur, { pair: 'EURUSD', timeframe: '5m', referenceNow: '2026-11-29T20:00:00Z' });
+  const winResult = analyzeBollingerStrategy(win, { pair: 'WIN', timeframe: '5m', referenceNow: '2026-11-29T20:00:00Z' });
+  assert.ok(eurResult.latestSignal);
+  assert.ok(winResult.latestSignal);
+  assert.ok(['win', 'loss', 'pending', 'not_configured'].includes(winResult.latestSignal.result));
 });

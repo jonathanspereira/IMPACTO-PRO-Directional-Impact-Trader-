@@ -266,12 +266,13 @@ export default function BollingerStrategy() {
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-6 text-xs">
               {[
                 { label: 'BB Upper', value: formatAssetPrice(latestSignal.upperBand, pair), cls: 'text-violet-300' },
                 { label: 'BB Lower', value: formatAssetPrice(latestSignal.lowerBand, pair), cls: 'text-violet-300' },
                 { label: 'MA14', value: formatAssetPrice(latestSignal.ma14, pair), cls: 'text-cyan-300' },
-                { label: 'TP / SL', value: '15 / 10 ticks', cls: 'text-amber-300' },
+                { label: 'TP · 15 ticks', value: formatAssetPrice(latestSignal.takeProfitPrice, pair), cls: 'text-emerald-300' },
+                { label: 'SL · 10 ticks', value: formatAssetPrice(latestSignal.stopLossPrice, pair), cls: 'text-rose-300' },
               ].map((item) => (
                 <div key={item.label} className="rounded-lg border border-slate-800 bg-slate-950/50 p-2 text-center">
                   <span className="block text-[10px] text-slate-400">{item.label}</span>

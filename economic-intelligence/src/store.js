@@ -70,7 +70,11 @@ CREATE TABLE IF NOT EXISTS cache (
   key TEXT PRIMARY KEY, value TEXT, expires_at TEXT
 );
 `;
-db.exec(SCHEMA);\n\n// Migração compatível com bancos SQLite persistentes já existentes.\nconst newsColumns = new Set(db.prepare('PRAGMA table_info(news)').all().map((column) => column.name));\nif (!newsColumns.has('title_pt_br')) db.exec('ALTER TABLE news ADD COLUMN title_pt_br TEXT');\nif (!newsColumns.has('summary_pt_br')) db.exec('ALTER TABLE news ADD COLUMN summary_pt_br TEXT');
+db.exec(SCHEMA);
+
+// Migração compatível com bancos SQLite persistentes já existentes.\nconst newsColumns = new Set(db.prepare('PRAGMA table_info(news)').all().map((column) => column.name));
+if (!newsColumns.has('title_pt_br')) db.exec('ALTER TABLE news ADD COLUMN title_pt_br TEXT');
+if (!newsColumns.has('summary_pt_br')) db.exec('ALTER TABLE news ADD COLUMN summary_pt_br TEXT');
 
 const stmt = (sql) => db.prepare(sql);
 

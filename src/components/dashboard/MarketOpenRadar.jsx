@@ -91,8 +91,13 @@ CONTEXTO REAL (se houver; não invente): ${realContext}`,
     } catch (err) {
       const status = Number(err?.status || err?.response?.status || 0);
       const rawMessage = String(err?.message || '');
-      const message = status === 429 || /rate.?limit|limite.*(groq|gratuito)|too many requests/i.test(rawMessage)
-        ? 'Limite gratuito da Groq atingido. Aguarde a renovação do limite e tente novamente. Esta análise usa uma única chamada à IA.'
+      const isRateLimited = status === 429 || /rate.?limit|limite.*(groq|gratuito)|too many requests/i.test(rawMessage);
+      const retrySeconds = Number(err?.retryAfterSeconds || 0);
+      const waitLabel = retrySeconds > 0
+        ? `Nova tentativa liberada em aproximadamente ${Math.ceil(retrySeconds / 60)} minuto(s).`
+        : 'Aguarde a renovação do limite antes de tentar novamente.';
+      const message = isRateLimited
+        ? `Limite gratuito da Groq atingido. ${waitLabel} O proxy pausou novas chamadas para evitar tentativas repetidas.`
         : formatAIErrorMessage(err);
       setErrors((prev) => ({ ...prev, [market.id]: message }));
     } finally {

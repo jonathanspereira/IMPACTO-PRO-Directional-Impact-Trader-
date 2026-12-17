@@ -8,7 +8,7 @@
 // Node >= 18 (usa fetch global). Sem dependências.
 //   PORT (Render injeta; default 10000)
 //   GROQ_API_KEY  (obrigatório — grátis em https://console.groq.com/keys)
-//   GROQ_MODEL    (default openai/gpt-oss-120b)
+//   GROQ_MODEL    (default openai/gpt-oss-120b; modelo autoritativo)
 //   GROQ_BASE_URL (default https://api.groq.com/openai/v1)
 //   CORS_ORIGIN   (default *; restrinja ao domínio do app em produção)
 // ============================================================
@@ -19,7 +19,7 @@ const http = require('http');
 const PORT = Number(process.env.PORT || 10000);
 const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
 const GROQ_MODEL = sanitizeModel(process.env.GROQ_MODEL || 'openai/gpt-oss-120b');
-const GROQ_BASE_URL = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
+const GROQ_BASE_URL = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\\/+$/, '');
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const MAX_BODY = 1 * 1024 * 1024; // 1 MB
 
@@ -29,7 +29,7 @@ function isClassificationModel(name) {
   if (!s) return false;
   return s.includes('guard') || s.includes('safeguard') || s.includes('safe-guard') ||
     s.includes('classif') || s.includes('moderation') || s.includes('injection') ||
-    s.includes('content-safety') || s.endsWith('-classifier') || /prompt[\s_-]?attack/.test(s);
+    s.includes('content-safety') || s.endsWith('-classifier') || /prompt[\\s_-]?attack/.test(s);
 }
 function sanitizeModel(name) {
   const m = String(name || '').trim();
@@ -89,9 +89,11 @@ const server = http.createServer(async (req, res) => {
     return send(res, 400, { error: { message: 'JSON inválido no corpo.' } });
   }
 
-  // Modelo padrão; NÃO confia no Authorization do cliente.
+  // O modelo definido no servidor é sempre o autoritativo.
+  // Ignora payload.model enviado pelo navegador para evitar divergência
+  // entre VITE_GROQ_MODEL (build do frontend) e GROQ_MODEL (Render).
   // NUNCA repassa modelo de classificação/safeguard (single-user-only).
-  payload.model = payload.model ? sanitizeModel(payload.model) : GROQ_MODEL;
+  payload.model = GROQ_MODEL;
   payload.stream = false;
 
   try {

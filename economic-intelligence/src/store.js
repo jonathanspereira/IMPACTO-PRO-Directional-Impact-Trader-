@@ -72,7 +72,8 @@ CREATE TABLE IF NOT EXISTS cache (
 `;
 db.exec(SCHEMA);
 
-// Migração compatível com bancos SQLite persistentes já existentes.\nconst newsColumns = new Set(db.prepare('PRAGMA table_info(news)').all().map((column) => column.name));
+// Migração compatível com bancos SQLite persistentes já existentes.
+const newsColumns = new Set(db.prepare('PRAGMA table_info(news)').all().map((column) => column.name));
 if (!newsColumns.has('title_pt_br')) db.exec('ALTER TABLE news ADD COLUMN title_pt_br TEXT');
 if (!newsColumns.has('summary_pt_br')) db.exec('ALTER TABLE news ADD COLUMN summary_pt_br TEXT');
 

@@ -23,6 +23,20 @@ const GROQ_BASE_URL = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const MAX_BODY = 1 * 1024 * 1024; // 1 MB
 
+// Circuit breaker: evita repetir chamadas enquanto a cota da Groq estiver limitada.
+const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000;
+let groqBlockedUntil = 0;
+
+function getRetryAfterMs(upstream) {
+  const value = upstream.headers.get('retry-after');
+  if (!value) return DEFAULT_RATE_LIMIT_COOLDOWN_MS;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, 24 * 60 * 60 * 1000);
+  const dateMs = Date.parse(value);
+  if (Number.isFinite(dateMs)) return Math.max(1000, Math.min(dateMs - Date.now(), 24 * 60 * 60 * 1000));
+  return DEFAULT_RATE_LIMIT_COOLDOWN_MS;
+}
+
 // Modelos Groq de classificação/safeguard exigem "single user message"; não servem para chat.
 function isClassificationModel(name) {
   const s = String(name || '').toLowerCase();
@@ -77,6 +91,17 @@ const server = http.createServer(async (req, res) => {
   const isChat = req.method === 'POST' && (url === '/v1/chat/completions' || url === '/chat/completions');
   if (!isChat) return send(res, 404, { error: { message: 'not found' } });
 
+  if (groqBlockedUntil > Date.now()) {
+    const retryAfterSeconds = Math.ceil((groqBlockedUntil - Date.now()) / 1000);
+    res.setHeader('Retry-After', String(retryAfterSeconds));
+    return send(res, 429, {
+      error: { message: 'Limite da Groq temporariamente atingido. O proxy está em pausa para evitar novas tentativas até a liberação do limite.' },
+      retryAfterSeconds,
+      retryAt: new Date(groqBlockedUntil).toISOString(),
+      rateLimited: true,
+    });
+  }
+
   if (!GROQ_API_KEY) {
     return send(res, 500, { error: { message: 'GROQ_API_KEY não configurada no servidor do proxy.' } });
   }
@@ -106,6 +131,20 @@ const server = http.createServer(async (req, res) => {
       body: JSON.stringify(payload),
     });
     const text = await upstream.text();
+    if (upstream.status === 429) {
+      groqBlockedUntil = Date.now() + getRetryAfterMs(upstream);
+      const retryAfterSeconds = Math.ceil((groqBlockedUntil - Date.now()) / 1000);
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      cors(res);
+      res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': String(retryAfterSeconds) });
+      res.end(JSON.stringify({
+        error: { message: 'Limite da Groq atingido. O proxy pausou novas chamadas temporariamente para evitar tentativas repetidas.' },
+        retryAfterSeconds,
+        retryAt: new Date(groqBlockedUntil).toISOString(),
+        rateLimited: true,
+      }));
+      return;
+    }
     cors(res);
     res.writeHead(upstream.status, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(text);

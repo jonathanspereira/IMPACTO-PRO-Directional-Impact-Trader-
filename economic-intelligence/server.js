@@ -18,9 +18,36 @@ import { connectors, listConnectors, getConnector, MARKET_INSTRUMENTS, ALL_INSTR
 import { ECONOMIC_INDICATORS } from './src/economicIndicators.js';
 import { startScheduler, runSource, testIntegration, testAllIntegrations, recentRuns, events, getAlertPrefs, setAlertPrefs } from './src/scheduler.js';
 import { generateMarketReport } from './src/economicIntelligence.js';
-import { hasLLM, getAIProvider, getAIModel } from './src/groq.js';
+import { hasLLM, getAIProvider, getAIModel, llmChat, parseJson } from './src/groq.js';
 
 const PORT = Number(process.env.PORT || 8787);
+
+// Tradução editorial das notícias para pt-BR. Mantém título original no banco
+// e guarda a tradução para não consumir tokens novamente em cada atualização.
+async function translateNewsToPtBr(items) {
+  const pending = items.filter((item) => !item.title_pt_br && item.title);
+  if (!pending.length || !hasLLM()) return items;
+  try {
+    const input = pending.map((item) => ({ id: item.id, title: item.title, summary: item.summary || '' }));
+    const answer = await llmChat([
+      { role: 'system', content: 'Você é tradutor profissional de notícias financeiras. Traduza fielmente para português do Brasil. Preserve nomes próprios, empresas, tickers, números, moedas, valores, percentuais e sentido financeiro. Não resuma, não acrescente fatos e não altere números. Retorne somente JSON válido no formato {"translations":[{"id":"...","title_pt_br":"...","summary_pt_br":"..."}]}. Se summary estiver vazio, mantenha vazio.' },
+      { role: 'user', content: JSON.stringify(input) },
+    ], { temperature: 0, maxTokens: 6000, jsonMode: true });
+    const parsed = parseJson(answer);
+    for (const translated of (parsed?.translations || [])) {
+      if (!translated?.id) continue;
+      const title = String(translated.title_pt_br || '').trim();
+      const summary = String(translated.summary_pt_br || '').trim();
+      if (!title) continue;
+      run('UPDATE news SET title_pt_br=?, summary_pt_br=? WHERE id=?', [title, summary, translated.id]);
+    }
+  } catch (error) {
+    // A notícia original continua disponível se o provedor de IA estiver indisponível.
+    console.warn('[news-translation] tradução pt-BR indisponível:', String(error?.message || error).slice(0, 180));
+  }
+  return query('SELECT * FROM news WHERE id IN (' + items.map(() => '?').join(',') + ')', items.map((item) => item.id));
+}
+
 const CORS = process.env.EI_CORS_ORIGIN || '*';
 
 function cors(res) { res.setHeader('Access-Control-Allow-Origin', CORS); res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization'); }
@@ -102,7 +129,9 @@ const server = http.createServer(async (req, res) => {
       if (q.country) { where.push('country=?'); params.push(q.country); }
       if (q.source) { where.push('source=?'); params.push(q.source); }
       const sql = `SELECT * FROM news ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY COALESCE(published_at, fetched_at) DESC LIMIT ?`;
-      return json(res, 200, { news: query(sql, [...params, limit]) });
+      const rows = query(sql, [...params, limit]);
+      const localized = await translateNewsToPtBr(rows);
+      return json(res, 200, { news: localized });
     }
     if (p === '/api/history/news') return json(res, 200, { news: query('SELECT * FROM news ORDER BY fetched_at DESC LIMIT ?', [Math.min(Number(q.limit || 500), 2000)]) });
     if (p === '/api/central-bank') return json(res, 200, { decisions: query('SELECT * FROM central_bank_decisions ORDER BY COALESCE(published_at, fetched_at) DESC LIMIT ?', [Math.min(Number(q.limit || 100), 500)]) });

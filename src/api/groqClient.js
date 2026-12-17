@@ -159,10 +159,13 @@ export async function groqChat(messages, opts = {}) {
     }
     if (!res.ok) {
       let detail = '';
-      try { const j = await res.json(); detail = j?.error?.message || j?.message || ''; }
+      let errorPayload = null;
+      try { errorPayload = await res.json(); detail = errorPayload?.error?.message || errorPayload?.message || ''; }
       catch { try { detail = await res.text(); } catch { /* ignore */ } }
       const e = new Error(detail || `Groq HTTP ${res.status}`);
       e.status = res.status; e.provider = 'groq';
+      e.retryAfterSeconds = Number(errorPayload?.retryAfterSeconds || res.headers.get('Retry-After') || 0) || null;
+      e.retryAt = errorPayload?.retryAt || null;
       // marca failed_generation para retry
       e.failedGeneration = isFailedGeneration(detail) || isFailedGeneration(e.message);
       throw e;

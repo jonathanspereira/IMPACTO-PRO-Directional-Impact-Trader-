@@ -19,7 +19,7 @@ const http = require('http');
 const PORT = Number(process.env.PORT || 10000);
 const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
 const GROQ_MODEL = sanitizeModel(process.env.GROQ_MODEL || 'openai/gpt-oss-120b');
-const GROQ_BASE_URL = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\\/+$/, '');
+const GROQ_BASE_URL = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const MAX_BODY = 1 * 1024 * 1024; // 1 MB
 

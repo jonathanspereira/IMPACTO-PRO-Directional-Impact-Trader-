@@ -24,10 +24,12 @@ export function parseRss(xml = '', { source, sourceName } = {}) {
     const link = tag(b, 'link') || attr(b, 'link', 'href') || '';
     const pubDate = tag(b, 'pubDate') || tag(b, 'published') || tag(b, 'updated') || tag(b, 'dc:date') || null;
     const summary = tag(b, 'description') || tag(b, 'summary') || tag(b, 'content') || '';
+    const parsedDate = pubDate ? new Date(pubDate) : null;
+    const publishedAt = parsedDate && Number.isFinite(parsedDate.getTime()) ? parsedDate.toISOString() : null;
     items.push({
       title,
       link: link.trim(),
-      published_at: pubDate ? new Date(pubDate).toISOString() : null,
+      published_at: publishedAt,
       summary: summary.slice(0, 600),
       source,
       source_name: sourceName,

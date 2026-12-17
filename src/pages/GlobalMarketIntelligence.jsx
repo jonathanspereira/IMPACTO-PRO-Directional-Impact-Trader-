@@ -126,19 +126,19 @@ export default function GlobalMarketIntelligence() {
       {/* CENTRAL GLOBAL DE NOTÍCIAS */}
       {area === 'news' && (
         <Card><CardHeader><CardTitle className="flex items-center gap-2"><Newspaper className="h-4 w-4" /> CENTRAL GLOBAL DE NOTÍCIAS</CardTitle>
-          <CardDescription>Mais recente → mais antiga · sem duplicadas · horário publicação + coleta · fonte + link · impacto.</CardDescription></CardHeader>
+          <CardDescription>Notícias traduzidas para português do Brasil · mais recentes primeiro · sem duplicadas · horário de publicação e coleta · fonte, link e impacto.</CardDescription></CardHeader>
           <CardContent className="space-y-2">
-            {news.length === 0 ? <p className="text-xs text-slate-400">Nenhuma notícia coletada (sem fonte conectada / sem credencial).</p> :
+            {news.length === 0 ? <p className="text-xs text-slate-400">Nenhuma notícia coletada (sem fonte conectada ou sem credencial).</p> :
               news.map((n) => (
                 <div key={n.id} className="rounded-lg border border-slate-800/80 bg-slate-950/50 p-2.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-slate-500">{n.published_at ? new Date(n.published_at).toLocaleString('pt-BR') : 's/d'} · {n.country || ''}</span>
                     <span className="text-slate-500">coleta {n.fetched_at ? new Date(n.fetched_at).toLocaleString('pt-BR') : ''}</span>
                   </div>
-                  <div className="font-medium text-slate-100">{n.title}</div>
+                  <div className="font-medium text-slate-100">{n.title_pt_br || n.title}</div>
                   <div className="text-slate-400">{n.source_name}{n.institution ? ` · ${n.institution}` : ''}</div>
-                  {n.summary && <div className="mt-1 text-slate-300">{n.summary}</div>}
-                  {n.link && <a href={n.link} target="_blank" rel="noreferrer" className="text-cyan-400 hover:underline">fonte original</a>}
+                  {n.summary && <div className="mt-1 text-slate-300">{n.summary_pt_br || n.summary}</div>}
+                  {n.link && <a href={n.link} target="_blank" rel="noreferrer" className="text-cyan-400 hover:underline">Ver notícia original</a>}
                 </div>))}
           </CardContent></Card>)}
 

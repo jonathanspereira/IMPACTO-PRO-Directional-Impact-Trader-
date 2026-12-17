@@ -76,7 +76,6 @@ async function callGeminiFallback(payload) {
     body: JSON.stringify({
       model: GEMINI_MODEL,
       input,
-      ...(payload?.response_format ? { response_format: payload.response_format } : {}),
     }),
   });
   const raw = await response.text();

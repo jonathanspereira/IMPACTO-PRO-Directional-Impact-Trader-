@@ -126,6 +126,7 @@ function send(res, status, obj) {
   cors(res);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(body);
+  return true;
 }
 
 function readBody(req) {
@@ -157,16 +158,18 @@ const server = http.createServer(async (req, res) => {
 
   const groqIsCoolingDown = groqBlockedUntil > Date.now();
 
-  if (!GROQ_API_KEY) {
-    return send(res, 500, { error: { message: 'GROQ_API_KEY não configurada no servidor do proxy.' } });
-  }
-
   let payload;
   try {
     const raw = await readBody(req);
     payload = raw ? JSON.parse(raw) : {};
   } catch {
     return send(res, 400, { error: { message: 'JSON inválido no corpo.' } });
+  }
+
+  if (!GROQ_API_KEY) {
+    const fallbackSent = await sendGeminiFallback(res, payload, 'groq_not_configured');
+    if (fallbackSent) return;
+    return send(res, 500, { error: { message: 'GROQ_API_KEY não configurada e fallback Gemini indisponível.' } });
   }
 
   // O proxy tenta Groq primeiro; Gemini entra automaticamente se Groq estiver em cooldown,

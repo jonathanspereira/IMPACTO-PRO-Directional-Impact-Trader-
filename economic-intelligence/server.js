@@ -45,7 +45,9 @@ async function translateNewsToPtBr(items) {
     // A notícia original continua disponível se o provedor de IA estiver indisponível.
     console.warn('[news-translation] tradução pt-BR indisponível:', String(error?.message || error).slice(0, 180));
   }
-  const translatedRows = query('SELECT * FROM news WHERE id IN (' + items.map(() => '?').join(',') + ')', items.map((item) => item.id));\n  const byId = new Map(translatedRows.map((row) => [row.id, row]));\n  return items.map((item) => byId.get(item.id) || item);
+  const translatedRows = query('SELECT * FROM news WHERE id IN (' + items.map(() => '?').join(',') + ')', items.map((item) => item.id));
+  const byId = new Map(translatedRows.map((row) => [row.id, row]));
+  return items.map((item) => byId.get(item.id) || item);
 }
 
 const CORS = process.env.EI_CORS_ORIGIN || '*';

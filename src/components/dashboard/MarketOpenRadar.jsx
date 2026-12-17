@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Radar, Sparkles } from 'lucide-react';
-import { base44, formatAIErrorMessage } from '@/api/base44Client';
+import { formatAIErrorMessage } from '@/api/base44Client';
+import { invokeLLM } from '@/api/groqClient';
 import { MARKET_OPENS } from '@/utils/constants';
 import { formatCountdownMs } from '@/utils/datePtBr';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -53,9 +54,11 @@ export default function MarketOpenRadar() {
           }).slice(0, 4000);
         } catch { /* sem contexto real */ }
       }
-      const response = await base44.integrations.Core.InvokeLLM({
-        model: 'llama-3.3-70b-versatile',
-        add_context_from_internet: true,
+      const response = await invokeLLM({
+        // Uma única chamada ao modelo configurado no proxy Groq.
+        // O contexto real já vem do backend; não disparar Browser Search aqui
+        // para evitar duas chamadas e consumo desnecessário do limite gratuito.
+        add_context_from_internet: false,
         prompt: `Analise a próxima abertura do mercado "${market.name}" (${market.region}, ${market.symbol}, abertura às ${String(
           market.utcHour
         ).padStart(2, '0')}:${String(market.utcMinute).padStart(
@@ -86,7 +89,12 @@ CONTEXTO REAL (se houver; não invente): ${realContext}`,
       });
       setResults((prev) => ({ ...prev, [market.id]: response }));
     } catch (err) {
-      setErrors((prev) => ({ ...prev, [market.id]: formatAIErrorMessage(err) }));
+      const status = Number(err?.status || err?.response?.status || 0);
+      const rawMessage = String(err?.message || '');
+      const message = status === 429 || /rate.?limit|limite.*(groq|gratuito)|too many requests/i.test(rawMessage)
+        ? 'Limite gratuito da Groq atingido. Aguarde a renovação do limite e tente novamente. Esta análise usa uma única chamada à IA.'
+        : formatAIErrorMessage(err);
+      setErrors((prev) => ({ ...prev, [market.id]: message }));
     } finally {
       setLoadingId(null);
     }
